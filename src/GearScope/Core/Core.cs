@@ -114,7 +114,10 @@ namespace GearScope
 
     public class AppSettings
     {
-        public string Theme { get; set; } = "Default";
+        /// <summary>The background (Theme.Bases); names of 1.1.0 and before ("Default", "Ocean"…) are read too.</summary>
+        public string Theme { get; set; } = "grey";
+        /// <summary>The main colour (Theme.Accents).</summary>
+        public string Accent { get; set; } = "cyan";
         public Dictionary<string, BlockState> Blocks { get; set; } = new Dictionary<string, BlockState>();
         public bool LayoutLocked { get; set; }
         public bool CloseToTray { get; set; } = true;

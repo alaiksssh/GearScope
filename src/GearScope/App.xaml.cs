@@ -101,7 +101,7 @@ namespace GearScope
                 if (Monitoring.RamInfo.LastError != null) sb.AppendLine("ram error: " + Monitoring.RamInfo.LastError);
                 // updates: an answer of the GitHub API as it comes (no network here)
                 const string releases = @"[
-                  {""tag_name"":""v9.9.9"",""draft"":false,""prerelease"":false,""body"":""### Nouveautés\r\n- Premier point.\r\n\r\n### What's new\r\n- First point."",
+                  {""tag_name"":""v9.9.9"",""draft"":false,""prerelease"":false,""published_at"":""2026-12-06T10:13:54Z"",""body"":""### Nouveautés\r\n- Premier point.\r\n\r\n### What's new\r\n- First point."",
                    ""assets"":[{""name"":""GearScope-Setup-9.9.9.exe"",""browser_download_url"":""https://example/9.9.9.exe"",""size"":7},
                                {""name"":""GearScope-Setup-9.9.9.exe.sha256"",""browser_download_url"":""https://example/9.9.9.sha256"",""size"":64}]},
                   {""tag_name"":""v9.9.8"",""draft"":false,""prerelease"":false,""body"":"""",
@@ -114,6 +114,13 @@ namespace GearScope
                     var newer = Updater.Pick(Updater.ParseReleases(releases), Updater.Current);
                     sb.AppendLine($"update current={Updater.Current} newer={string.Join(",", newer.Select(r => r.Version))} (expected 9.9.9: 9.9.8 has no sha256, 9.9.10 is a draft)");
                     sb.AppendLine("update news fr=" + string.Join("|", Updater.NewsOf(newer[0].Notes, "fr")) + " en=" + string.Join("|", Updater.NewsOf(newer[0].Notes, "en")));
+                    sb.AppendLine("update date fr=" + Updater.LongDate(newer[0].Published, "fr") + " en=" + Updater.LongDate(newer[0].Published, "en") + " (expected 6 décembre 2026, December 6, 2026)");
+                    foreach (var (theme, accent) in new[] { ("Default", (string)null), ("Mono", null), ("ocean", "white"), ("nope", "nope") })
+                    {
+                        var (b, a) = Theme.Resolve(theme, accent);
+                        sb.Append($"theme {theme}/{accent}={b}/{a} ");
+                    }
+                    sb.AppendLine("(expected grey/cyan mono/white ocean/white grey/cyan)");
                     sb.AppendLine("update sha=" + Updater.ShaOf("0123ABCD *GearScope-Setup-9.9.9.exe\r\n") + " (expected 0123abcd)");
                     sb.AppendLine("update enabled here=" + Updater.Enabled() + " (expected False outside Program Files)");
                 }
@@ -161,7 +168,7 @@ namespace GearScope
             // software rendering by default: no Direct3D device, far less memory for small windows
             bool software = memtest >= 0 ? !args.Contains("hw") : !Settings.Current.GpuRender;
             if (software) System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-            Theme.Apply(Settings.Current.Theme);
+            Theme.Apply(Settings.Current.Theme, Settings.Current.Accent);
             Loc.Apply(Settings.Current.Language);
             if (snapshot) Settings.ReadOnly = true;
             Log.Write("Start " + Updater.Current + ", admin=" + Elevation.IsAdmin + ", args=" + string.Join(" ", e.Args));
@@ -442,6 +449,15 @@ namespace GearScope
                 Render(_main, Path.Combine(dir, "dashboard.png"));
                 _main.SelectPage(1); Render(_main, Path.Combine(dir, "widgets.png"));
                 _main.SelectPage(2); Render(_main, Path.Combine(dir, "settings.png"));
+                // the settings in two other themes: the previews follow the choice
+                foreach (var (theme, accent) in new[] { ("pastel", "violet"), ("light", "white") })
+                {
+                    Theme.Apply(theme, accent);
+                    _main.RebuildThemes();
+                    Render(_main, Path.Combine(dir, $"settings-{theme}.png"));
+                }
+                Theme.Apply(Settings.Current.Theme, Settings.Current.Accent);
+                _main.RebuildThemes();
                 _main.SelectPage(3); Render(_main, Path.Combine(dir, "games.png"));
                 // the overlay itself, in both layouts, over a game-like background
                 foreach (bool hz in new[] { false, true })
@@ -490,6 +506,7 @@ namespace GearScope
                 {
                     Version = new Version(9, 9, 9),
                     Notes = "### Nouveautés\n- Premier point.\n- Second point.\n\n### What's new\n- First point.\n- Second point.\n",
+                    Published = new DateTime(2026, 12, 6),
                 };
                 _main.SelectPage(0);
                 foreach (var (stage, share, name) in new[] { (Updater.Stage.Offered, 0.0, "update-offered"), (Updater.Stage.Downloading, 0.42, "update-downloading"), (Updater.Stage.Ready, 1.0, "update-ready") })

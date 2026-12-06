@@ -486,11 +486,15 @@ namespace GearScope
             UpdateTitle.Text = Loc.F(ready ? "Up.Ready" : "Up.Available", found.Version);
             var lines = new List<string>();
             var newer = Updater.Newer;
+            // The day each version came out: under the title for one, by its number for several.
+            UpdateDate.Text = newer.Count == 1 ? Updater.LongDate(newer[0].Published, Loc.Current) : "";
+            UpdateDate.Visibility = UpdateDate.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             foreach (var release in newer)
             {
                 var items = Updater.NewsOf(release.Notes, Loc.Current);
                 if (items.Count == 0) continue;
-                if (newer.Count > 1) lines.Add(Loc.F("Up.VersionNotes", release.Version));
+                string day = Updater.LongDate(release.Published, Loc.Current);
+                if (newer.Count > 1) lines.Add(day.Length > 0 ? Loc.F("Up.VersionDated", release.Version, day) : Loc.F("Up.VersionNotes", release.Version));
                 lines.AddRange(items.Select(i => "•  " + i));
             }
             UpdateNews.Text = lines.Count > 0 ? string.Join("\n", lines) : Loc.T("Up.NoNotes");
@@ -575,62 +579,81 @@ namespace GearScope
             }
         }
 
+        /// <summary>A background, then a main colour, as in ClipShelf and MediaDeck. Each card is drawn in
+        /// its background with the colour chosen; built again after each choice.</summary>
         void InitThemes()
         {
-            // "Auto": half dark, half light, follows Windows
-            string dark = "Default", light = "Light";
-            var split = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
-            split.GradientStops.Add(new GradientStop(Theme.Swatch(dark, "Surface"), 0));
-            split.GradientStops.Add(new GradientStop(Theme.Swatch(dark, "Surface"), 0.5));
-            split.GradientStops.Add(new GradientStop(Theme.Swatch(light, "Surface"), 0.5));
-            split.GradientStops.Add(new GradientStop(Theme.Swatch(light, "Surface"), 1));
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(22) });
-            grid.RowDefinitions.Add(new RowDefinition());
-            var moon = new TextBlock { Text = "\uE708", Style = (Style)FindResource("Glyph"), FontSize = 14, Foreground = new SolidColorBrush(Theme.Swatch(dark, "Accent")), HorizontalAlignment = HorizontalAlignment.Left };
-            var sun = new TextBlock { Text = "\uE706", Style = (Style)FindResource("Glyph"), FontSize = 14, Foreground = new SolidColorBrush(Theme.Swatch(light, "Warn")), HorizontalAlignment = HorizontalAlignment.Right };
-            var autoName = new TextBlock { Text = "Auto", FontWeight = FontWeights.SemiBold, FontSize = 13, Foreground = new SolidColorBrush(Theme.Swatch(dark, "Text")), VerticalAlignment = VerticalAlignment.Bottom };
-            Grid.SetColumn(sun, 1); Grid.SetRow(autoName, 1);
-            grid.Children.Add(moon); grid.Children.Add(sun); grid.Children.Add(autoName);
-            var autoCard = new Border
+            ThemePanel.Children.Clear();
+            foreach (var id in Theme.Bases)
             {
-                Width = 118, Height = 76, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 14, 14, 10),
-                Background = split, BorderBrush = new SolidColorBrush(Theme.Swatch(dark, "Border")), BorderThickness = new Thickness(1),
-                Child = grid
-            };
-            var autoRb = new RadioButton { Style = (Style)FindResource("ThemeCard"), Content = autoCard, GroupName = "theme", IsChecked = Theme.Selected == Theme.Auto };
-            autoRb.SetResourceReference(ToolTipProperty, "L.Theme.AutoTip");
-            autoRb.Checked += (s, e) => PickTheme(Theme.Auto);
-            ThemePanel.Children.Add(autoRb);
-
-            foreach (var name in Theme.Names)
-            {
-                var dots = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-                foreach (var key in new[] { "Cpu", "Gpu", "Ram", "Net", "Disk" })
-                    dots.Children.Add(new Ellipse { Width = 12, Height = 12, Margin = new Thickness(0, 0, 5, 0), Fill = new SolidColorBrush(Theme.Swatch(name, key)) });
-                var panel = new StackPanel();
-                panel.Children.Add(dots);
-                panel.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, FontSize = 13, Foreground = new SolidColorBrush(Theme.Swatch(name, "Text")) });
+                bool auto = id == Theme.Auto;
+                // "Auto": half dark, half light, as Windows switches between them.
+                string dark = auto ? Theme.Shown(id, false) : id, light = auto ? Theme.Shown(id, true) : id;
+                var back = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+                back.GradientStops.Add(new GradientStop(Theme.Swatch(dark, "Surface"), 0));
+                back.GradientStops.Add(new GradientStop(Theme.Swatch(dark, "Surface"), 0.5));
+                back.GradientStops.Add(new GradientStop(Theme.Swatch(light, "Surface"), 0.5));
+                back.GradientStops.Add(new GradientStop(Theme.Swatch(light, "Surface"), 1));
+                var grid = new Grid();
+                grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(22) });
+                grid.RowDefinitions.Add(new RowDefinition());
+                grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(4) });
+                if (auto)
+                {
+                    grid.Children.Add(new TextBlock { Text = "\uE708", Style = (Style)FindResource("Glyph"), FontSize = 14, Foreground = new SolidColorBrush(Theme.AccentSwatch(dark, Theme.Accent)), HorizontalAlignment = HorizontalAlignment.Left });
+                    grid.Children.Add(new TextBlock { Text = "\uE706", Style = (Style)FindResource("Glyph"), FontSize = 14, Foreground = new SolidColorBrush(Theme.Swatch(light, "Warn")), HorizontalAlignment = HorizontalAlignment.Right });
+                }
+                else
+                {
+                    // The colours of its graphs.
+                    var dots = new StackPanel { Orientation = Orientation.Horizontal };
+                    foreach (var key in new[] { "Cpu", "Gpu", "Ram", "Net", "Disk" })
+                        dots.Children.Add(new Ellipse { Width = 12, Height = 12, Margin = new Thickness(0, 0, 5, 0), Fill = new SolidColorBrush(Theme.Swatch(id, key)), VerticalAlignment = VerticalAlignment.Top });
+                    grid.Children.Add(dots);
+                }
+                var name = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 13, Foreground = new SolidColorBrush(Theme.Swatch(dark, "Text")), VerticalAlignment = VerticalAlignment.Center };
+                name.SetResourceReference(TextBlock.TextProperty, "L.Th." + id);
+                Grid.SetRow(name, 1);
+                grid.Children.Add(name);
+                // The main colour on this background.
+                var bar = new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Theme.AccentSwatch(dark, Theme.Accent)) };
+                Grid.SetRow(bar, 2);
+                grid.Children.Add(bar);
                 var card = new Border
                 {
-                    Width = 118, Height = 76, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 14, 14, 10),
-                    Background = new SolidColorBrush(Theme.Swatch(name, "Surface")),
-                    BorderBrush = new SolidColorBrush(Theme.Swatch(name, "Border")), BorderThickness = new Thickness(1),
-                    Child = panel
+                    Width = 118, Height = 76, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 10),
+                    Background = back, BorderBrush = new SolidColorBrush(Theme.Swatch(dark, "Border")), BorderThickness = new Thickness(1),
+                    Child = grid
                 };
-                var rb = new RadioButton { Style = (Style)FindResource("ThemeCard"), Content = card, GroupName = "theme", IsChecked = name == Theme.Selected };
-                rb.Checked += (s, e) => PickTheme(name);
+                var rb = new RadioButton { Style = (Style)FindResource("ThemeCard"), Content = card, GroupName = "theme", IsChecked = id == Theme.Selected, Tag = id };
+                if (auto) rb.SetResourceReference(ToolTipProperty, "L.Theme.AutoTip");
+                rb.Checked += (s, e) => PickTheme(id, Theme.Accent);
                 ThemePanel.Children.Add(rb);
+            }
+
+            AccentPanel.Children.Clear();
+            foreach (var accent in Theme.Accents)
+            {
+                var dot = new Ellipse { Fill = new SolidColorBrush(Theme.AccentSwatch(Theme.Selected, accent)) };
+                var rb = new RadioButton { Style = (Style)FindResource("AccentDot"), Content = dot, GroupName = "accent", IsChecked = accent == Theme.Accent, Tag = accent };
+                rb.SetResourceReference(ToolTipProperty, "L.Ac." + accent);
+                rb.Checked += (s, e) => PickTheme(Theme.Selected, accent);
+                AccentPanel.Children.Add(rb);
             }
         }
 
-        void PickTheme(string name)
+        /// <summary>For snapshots: the theme cards drawn again after a theme set from code.</summary>
+        public void RebuildThemes() => InitThemes();
+
+        void PickTheme(string theme, string accent)
         {
-            Theme.Apply(name);
-            Settings.Current.Theme = name;
+            if (theme == Theme.Selected && accent == Theme.Accent) return;
+            Theme.Apply(theme, accent);
+            Settings.Current.Theme = Theme.Selected;
+            Settings.Current.Accent = Theme.Accent;
             Settings.Save();
+            // The previews show the new colour on each background: drawn again once this click is over.
+            Dispatcher.BeginInvoke(new Action(InitThemes));
         }
 
         void LoadOptions()

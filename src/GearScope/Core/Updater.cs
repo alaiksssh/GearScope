@@ -41,6 +41,7 @@ namespace GearScope
             public string InstallerUrl;
             public string ShaUrl;         // its .sha256 asset: the release is refused without one
             public long Size;
+            public DateTime? Published;   // the day GitHub published it
         }
 
         public static Stage State { get; private set; }
@@ -149,6 +150,7 @@ namespace GearScope
                 string tag = r.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
                 if (!Version.TryParse(tag.TrimStart('v', 'V'), out var version)) continue;
                 var release = new Release { Version = Short(version), Notes = r.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "" };
+                if (r.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String && p.TryGetDateTime(out var day)) release.Published = day.ToLocalTime();
                 var assets = r.TryGetProperty("assets", out var all) && all.ValueKind == JsonValueKind.Array
                     ? all.EnumerateArray().ToList() : new List<JsonElement>();
                 foreach (var a in assets)
@@ -165,6 +167,14 @@ namespace GearScope
                 list.Add(release);
             }
             return list;
+        }
+
+        /// <summary>A day written out in <paramref name="language"/> ("6 décembre 2026", "December 6, 2026"); "" without one.</summary>
+        public static string LongDate(DateTime? day, string language)
+        {
+            if (day == null) return "";
+            bool fr = language == "fr";
+            return day.Value.ToString(fr ? "d MMMM yyyy" : "MMMM d, yyyy", new System.Globalization.CultureInfo(fr ? "fr-FR" : "en-US"));
         }
 
         /// <summary>The news of one release in <paramref name="language"/>: the list under its heading
