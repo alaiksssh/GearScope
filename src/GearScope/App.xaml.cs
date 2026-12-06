@@ -181,7 +181,6 @@ namespace GearScope
             Loc.Apply(Settings.Current.Language);
             if (snapshot) Settings.ReadOnly = true;
             Log.Write("Start " + Updater.Current + ", admin=" + Elevation.IsAdmin + ", args=" + string.Join(" ", e.Args));
-            if (Paths.DataMove != null) Log.Write("Data folder of PeriphMonitor " + Paths.DataMove);
 
             VM = new MainVM();
             Engine = new Engine(VM, Dispatcher);
@@ -592,11 +591,6 @@ namespace GearScope
         {
             _player ??= new PlayerWindow(VM);
             _player.Show();
-            // the Rainmeter player skin would double the Spotify requests: hide it
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                if (Skins.RainmeterRunning && Skins.IsActive(Skins.PlayerConfig)) Skins.Bang("!DeactivateConfig \"" + Skins.PlayerConfig + "\"");
-            });
             Settings.Current.PlayerOpen = true;
             Settings.Save();
             UpdateMode();

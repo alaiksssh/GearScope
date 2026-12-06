@@ -10,14 +10,12 @@ namespace GearScope
     /// <summary>
     /// Remembers what GearScope installed by itself (HKLM\SOFTWARE\GearScope) and removes
     /// all of it on uninstall ("GearScope.exe --uninstall", run by the Inno Setup uninstaller):
-    /// scheduled tasks, Rainmeter skins, Rainmeter, PawnIO (only when they were not there before),
-    /// settings and history. Things that were already on the PC are left alone.
+    /// scheduled tasks, PawnIO (only when it was not there before), settings and history.
+    /// Things that were already on the PC are left alone.
     /// </summary>
     public static class Uninstaller
     {
         const string Key = @"SOFTWARE\GearScope";
-        // The app was called PeriphMonitor up to 1.0.11: what it remembered is read there too.
-        const string OldKey = @"SOFTWARE\PeriphMonitor";
         const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6B1E4C2A-8F3D-4E7B-9A51-2C7D0E9F4A63}_is1";
 
         public static void Flag(string name, string value = "1")
@@ -28,16 +26,12 @@ namespace GearScope
 
         static string GetFlag(string name)
         {
-            foreach (string key in new[] { Key, OldKey })
+            try
             {
-                try
-                {
-                    using var k = Registry.LocalMachine.OpenSubKey(key);
-                    if (k?.GetValue(name) is string value) return value;
-                }
-                catch { }
+                using var k = Registry.LocalMachine.OpenSubKey(Key);
+                return k?.GetValue(name) as string;
             }
-            return null;
+            catch { return null; }
         }
 
         /// <summary>The Inno Setup uninstaller of the installed app (null when not installed by the setup).</summary>
@@ -83,58 +77,11 @@ namespace GearScope
             }
         }
 
-        /// <summary>Stops the PowerShell collectors started by the skins.</summary>
-        static void KillCollectors()
-        {
-            try
-            {
-                using var s = new System.Management.ManagementObjectSearcher(
-                    "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'powershell.exe'");
-                foreach (System.Management.ManagementObject p in s.Get())
-                {
-                    string cmd = p["CommandLine"] as string ?? "";
-                    if (cmd.Contains("PeriphMonitor-Collector") || cmd.Contains("Media-Collector"))
-                        try { Process.GetProcessById(Convert.ToInt32(p["ProcessId"])).Kill(); } catch { }
-                }
-            }
-            catch { }
-        }
-
         public static void Cleanup()
         {
             Log.Write("Uninstall: start");
             Kill("GearScope");
-            Kill("PeriphMonitor");
             Elevation.Unregister();
-
-            // Rainmeter skins we copied (only when the folder did not exist before)
-            string skinDir = GetFlag("SkinsDir");
-            if (Skins.RainmeterRunning)
-            {
-                Skins.Bang("!DeactivateConfig \"" + Skins.PlayerConfig + "\"");
-                Skins.Bang("!DeactivateConfig \"" + Skins.BarConfig + "\"");
-                Thread.Sleep(1500);
-            }
-            KillCollectors();
-            if (!string.IsNullOrEmpty(skinDir)) DeleteDir(skinDir);
-
-            // Rainmeter, when GearScope installed it
-            if (GetFlag("InstalledRainmeter") == "1")
-            {
-                string exe = Skins.RainmeterExe;
-                Kill("Rainmeter");
-                if (exe != null)
-                {
-                    string dir = Path.GetDirectoryName(exe);
-                    string uninst = Path.Combine(dir, "uninst.exe");
-                    if (File.Exists(uninst)) Run(uninst, "/S _?=" + dir);
-                    DeleteDir(dir);
-                }
-                DeleteDir(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rainmeter"));
-                if (GetFlag("RainmeterDocs") == "1")
-                    DeleteDir(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Rainmeter"));
-                try { Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)?.DeleteValue("Rainmeter", false); } catch { }
-            }
 
             // PawnIO sensor driver, when our setup installed it
             if (GetFlag("InstalledPawnIO") == "1")
@@ -147,9 +94,7 @@ namespace GearScope
 
             // settings, history, Spotify login
             DeleteDir(Paths.DataDir);
-            DeleteDir(Paths.OldDataDir);
             try { Registry.LocalMachine.DeleteSubKeyTree(Key, false); } catch { }
-            try { Registry.LocalMachine.DeleteSubKeyTree(OldKey, false); } catch { }
         }
     }
 }

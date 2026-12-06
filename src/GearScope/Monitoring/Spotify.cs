@@ -24,7 +24,6 @@ namespace GearScope.Monitoring
     ///    first page when you leave the Spotify window or hover the heart (at most once a
     ///    minute) and every 10 min; a different total reloads the list (at most every 15 min);
     ///  - HTTP 429 pauses all calls for as long as Spotify asks, saved across restarts.
-    /// Files use the same format as the skin, so an existing skin setup is imported.
     /// </summary>
     public sealed class SpotifyService
     {
@@ -39,7 +38,6 @@ namespace GearScope.Monitoring
         string AuthFile => Path.Combine(Paths.DataDir, "spotify.dat");
         string StateFile => Path.Combine(Paths.DataDir, "spotify_state.json");
         string LibFile => Path.Combine(Paths.DataDir, "spotify_liked.tsv");
-        static string SkinData => Path.Combine(Skins.SkinDir, "@Resources", "Data");
 
         string _clientId, _refresh, _access;
         DateTime _expires = DateTime.MinValue;
@@ -62,7 +60,6 @@ namespace GearScope.Monitoring
 
         public void Start()
         {
-            ImportFromSkin();
             LoadAuth();
             LoadState();
             LoadLib();
@@ -117,22 +114,6 @@ namespace GearScope.Monitoring
             return (doc.RootElement.GetProperty("client_id").GetString(), doc.RootElement.GetProperty("refresh_token").GetString());
         }
 
-        void ImportFromSkin()
-        {
-            try
-            {
-                if (File.Exists(AuthFile) || !Directory.Exists(SkinData)) return;
-                string a = Path.Combine(SkinData, "spotify.dat");
-                if (!File.Exists(a)) return;
-                ReadAuthFile(a);   // readable by this user?
-                File.Copy(a, AuthFile, true);
-                foreach (var f in new[] { "spotify_state.json", "spotify_liked.tsv" })
-                    if (File.Exists(Path.Combine(SkinData, f))) File.Copy(Path.Combine(SkinData, f), Path.Combine(Paths.DataDir, f), true);
-                Log.Write("Spotify: imported the Rainmeter skin setup");
-            }
-            catch (Exception ex) { Log.Error("spotify import", ex); }
-        }
-
         void LoadAuth()
         {
             try
@@ -145,13 +126,7 @@ namespace GearScope.Monitoring
 
         void SaveRefresh()
         {
-            try
-            {
-                WriteAuthFile(AuthFile, _clientId, _refresh);
-                // keep the Rainmeter skin working too (Spotify can replace the refresh token)
-                string skin = Path.Combine(SkinData, "spotify.dat");
-                if (File.Exists(skin)) WriteAuthFile(skin, _clientId, _refresh);
-            }
+            try { WriteAuthFile(AuthFile, _clientId, _refresh); }
             catch (Exception ex) { Log.Error("spotify save", ex); }
         }
 

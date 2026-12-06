@@ -5,11 +5,7 @@
 ;  start-with-Windows task, then launches the app.
 ;  The uninstaller removes everything GearScope installed
 ;  ("GearScope.exe --uninstall": tasks, PawnIO when it was not on
-;  the PC before, settings and history, plus the Rainmeter skins and
-;  Rainmeter that versions before 1.0.10 could install).
-;  The app was called PeriphMonitor up to 1.0.11. The AppId is the same,
-;  so this setup replaces that install: its folder, shortcuts, tasks and
-;  process go; its settings folder is moved by the app at its first start.
+;  the PC before, settings and history).
 ;  The app's own updates run it with /SILENT, and /RELAUNCH=0 when the
 ;  user quit the app (it then stays closed).
 ; =====================================================================
@@ -27,7 +23,7 @@ AppVerName={#AppName} {#AppVersion}
 AppPublisher=GearScope
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
-; not the PeriphMonitor folder and Start menu group of the install it replaces
+; the AppId is the one of PeriphMonitor, the app's name up to 1.0.11: never reuse its folder and Start menu group
 UsePreviousAppDir=no
 UsePreviousGroup=no
 DisableWelcomePage=yes
@@ -75,14 +71,6 @@ fr.Cleanup=Suppression de tout ce que GearScope a installé...
 en.Where=GearScope runs in the background. You will find it in the notification area: the ^ arrow next to the clock, at the bottom right of the screen. Click its icon to open it.%n%nTo uninstall it: Settings > Uninstall in the app, the Start menu folder, or Windows Settings > Apps.
 fr.Where=GearScope tourne en arrière-plan. Tu le retrouves dans la zone de notification : la flèche ^ à côté de l'horloge, en bas à droite de l'écran. Clique sur son icône pour l'ouvrir.%n%nPour le désinstaller : Paramètres > Désinstaller dans l'app, le dossier du menu Démarrer, ou Paramètres Windows > Applications.
 
-[InstallDelete]
-; update from a version before 1.0.10: the Rainmeter setup is no longer shipped
-Type: files; Name: "{app}\redist\Rainmeter-*.exe"
-; update from PeriphMonitor (up to 1.0.11): its program folder, Start menu folder and desktop shortcut
-Type: filesandordirs; Name: "{autopf}\PeriphMonitor"
-Type: filesandordirs; Name: "{autoprograms}\PeriphMonitor"
-Type: files; Name: "{autodesktop}\PeriphMonitor.lnk"
-
 [Files]
 Source: "{#Out}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; kept in the app folder: the uninstaller uses it to remove PawnIO again
@@ -102,7 +90,7 @@ Name: "{app}\{cm:UninstallName}"; Filename: "{uninstallexe}"; IconFilename: "{ap
 Filename: "{app}\redist\PawnIO_setup.exe"; Parameters: "-install -silent"; StatusMsg: "{cm:Pawn}"; Flags: waituntilterminated; Check: NeedPawnIO
 Filename: "{app}\GearScope.exe"; Parameters: "--register-task --autostart"; StatusMsg: "{cm:Tasks}"; Flags: runhidden waituntilterminated
 ; Finish page, all ticked by default (the shortcut is made by CreateDesktopIcon, the command does nothing).
-; A silent update leaves the desktop as it is (a PeriphMonitor shortcut is replaced in CurStepChanged).
+; A silent update leaves the desktop as it is.
 Filename: "{sys}\cmd.exe"; Parameters: "/c exit"; Description: "{cm:Desktop}"; Flags: postinstall runhidden skipifsilent; AfterInstall: CreateDesktopIcon
 Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""GearScope"""; Description: "{cm:Launch}"; Flags: postinstall runhidden nowait; Check: Relaunch
 Filename: "{cmd}"; Parameters: "/c for /l %i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & del /f /q ""{srcexe}"" >nul 2>&1 & if not exist ""{srcexe}"" exit)"; Description: "{cm:DeleteSetup}"; Flags: postinstall runhidden nowait; Check: not WizardSilent
@@ -115,7 +103,6 @@ Filename: "{app}\GearScope.exe"; Parameters: "--uninstall"; StatusMsg: "{cm:Clea
 Type: files; Name: "{autodesktop}\{#AppName}.lnk"
 Type: filesandordirs; Name: "{app}"
 Type: filesandordirs; Name: "{userappdata}\GearScope"
-Type: filesandordirs; Name: "{userappdata}\PeriphMonitor"
 
 [Code]
 function NeedPawnIO: Boolean;
@@ -135,29 +122,13 @@ begin
   Result := ExpandConstant('{param:RELAUNCH|1}') <> '0';
 end;
 
-var
-  HadOldDesktopIcon: Boolean;
-
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   rc: Integer;
-  pawn: String;
 begin
-  { update: stop the running app (and PeriphMonitor, its old name) so its files can be replaced }
+  { update: stop the running app so its files can be replaced }
   if CurStep = ssInstall then
-  begin
-    HadOldDesktopIcon := FileExists(ExpandConstant('{autodesktop}\PeriphMonitor.lnk'));
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im GearScope.exe', '', SW_HIDE, ewWaitUntilTerminated, rc);
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im PeriphMonitor.exe', '', SW_HIDE, ewWaitUntilTerminated, rc);
-  end;
-  if CurStep = ssPostInstall then
-  begin
-    { what PeriphMonitor remembered for its uninstaller (PawnIO installed by it) moves to the new key }
-    if RegQueryStringValue(HKLM, 'SOFTWARE\PeriphMonitor', 'InstalledPawnIO', pawn) then
-      RegWriteStringValue(HKLM, 'SOFTWARE\GearScope', 'InstalledPawnIO', pawn);
-    RegDeleteKeyIncludingSubkeys(HKLM, 'SOFTWARE\PeriphMonitor');
-    if HadOldDesktopIcon then CreateDesktopIcon;
-  end;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

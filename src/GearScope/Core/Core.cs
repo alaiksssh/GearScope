@@ -32,55 +32,12 @@ namespace GearScope
     {
         public static readonly string AppDir = AppContext.BaseDirectory;
         static readonly string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        /// <summary>The data folder of PeriphMonitor, the app's name up to 1.0.11.</summary>
-        public static readonly string OldDataDir = Path.Combine(AppData, "PeriphMonitor");
-        /// <summary>What became of the old data folder at this start, for the log (null: nothing to do).</summary>
-        public static string DataMove { get; private set; }
-        public static readonly string DataDir = PickDataDir();
+        public static readonly string DataDir = Path.Combine(AppData, "GearScope");
         public static string Exe => Environment.ProcessPath ?? Path.Combine(AppDir, "GearScope.exe");
         public static string Tool(string name) => Path.Combine(AppDir, "tools", name);
         public static string Redist => Path.Combine(AppDir, "redist");
 
         static Paths() { try { Directory.CreateDirectory(DataDir); } catch { } }
-
-        /// <summary>
-        /// %APPDATA%\GearScope, after moving the PeriphMonitor folder there at the first real start.
-        /// Checks and installer commands never move it: they run while PeriphMonitor may still use it,
-        /// so they read it where it is. A running PeriphMonitor leaves it in place until the next start.
-        /// </summary>
-        static string PickDataDir()
-        {
-            string dir = Path.Combine(AppData, "GearScope");
-            if (!Directory.Exists(OldDataDir) || File.Exists(Path.Combine(dir, "settings.json"))) return dir;
-            string[] commands = { "--selftest", "--snapshot", "--memtest", "--dump-sensors", "--register-task", "--unregister-task", "--uninstall" };
-            if (Environment.GetCommandLineArgs().Any(a => commands.Contains(a.ToLowerInvariant()))) return OldDataDir;
-            if (Process.GetProcessesByName("PeriphMonitor").Length > 0) { DataMove = "left in place: PeriphMonitor is running"; return OldDataDir; }
-            try
-            {
-                if (!Directory.Exists(dir))
-                {
-                    Directory.Move(OldDataDir, dir);
-                    DataMove = "moved to " + dir;
-                    return dir;
-                }
-                // A folder made meanwhile (an earlier start that could not move it): the old files join
-                // it, and those it already has stay as they are.
-                foreach (string entry in Directory.GetFileSystemEntries(OldDataDir))
-                {
-                    string to = Path.Combine(dir, Path.GetFileName(entry));
-                    if (File.Exists(to) || Directory.Exists(to)) continue;
-                    if (Directory.Exists(entry)) Directory.Move(entry, to); else File.Move(entry, to);
-                }
-                try { Directory.Delete(OldDataDir); } catch { }
-                DataMove = "merged into " + dir;
-                return dir;
-            }
-            catch (Exception ex)
-            {
-                DataMove = "not moved (" + ex.GetType().Name + ": " + ex.Message + ")";
-                return Directory.Exists(dir) ? dir : OldDataDir;
-            }
-        }
     }
 
     public static class Log
@@ -244,8 +201,6 @@ namespace GearScope
     {
         public const string TaskName = "GearScope";
         public const string AutoTaskName = "GearScope Autostart";
-        /// <summary>The tasks of PeriphMonitor, the app's name up to 1.0.11: replaced by the ones above.</summary>
-        static readonly string[] OldTasks = { "PeriphMonitor", "PeriphMonitor Autostart" };
 
         public static bool IsAdmin
         {
@@ -319,7 +274,6 @@ namespace GearScope
         {
             bool ok = CreateTask(TaskName, TaskXml("--from-task", false));
             SetAutostart(autostart);
-            RemoveOldTasks();
             Log.Write("Tasks registered: " + ok + ", autostart " + autostart);
             return ok;
         }
@@ -335,13 +289,6 @@ namespace GearScope
         {
             Schtasks("/delete /tn \"" + TaskName + "\" /f");
             Schtasks("/delete /tn \"" + AutoTaskName + "\" /f");
-            RemoveOldTasks();
-        }
-
-        static void RemoveOldTasks()
-        {
-            foreach (string name in OldTasks)
-                if (TaskExists(name)) Schtasks("/delete /tn \"" + name + "\" /f");
         }
 
         /// <summary>Starts a program as the normal (non elevated) desktop user.</summary>
