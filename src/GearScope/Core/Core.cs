@@ -100,6 +100,8 @@ namespace GearScope
         public string HotkeyOverlay { get; set; } = "Ctrl+Alt+O";
         public bool WelcomeDismissed { get; set; }
         public bool TrayTipShown { get; set; }
+        /// <summary>The last version whose news was shown (News.cs); null before 1.1.4.</summary>
+        public string SeenVersion { get; set; }
         public double? WinX { get; set; }
         public double? WinY { get; set; }
         public double WinW { get; set; } = 1290;

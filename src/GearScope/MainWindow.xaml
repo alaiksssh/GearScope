@@ -38,6 +38,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="52" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- ================= HEADER ================= -->
@@ -81,30 +82,6 @@
         <ScrollViewer x:Name="DashPage" Grid.Row="1" Margin="0,0,6,6" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                       Padding="16,4,16,16" Focusable="False">
             <StackPanel>
-                <!-- a newer version: offered, its download, then ready (filled by ShowUpdate) -->
-                <Border x:Name="UpdateBanner" Style="{StaticResource Banner}" Visibility="Collapsed">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                            <Button x:Name="UpdateSecond" Style="{StaticResource LinkButton}" VerticalAlignment="Center" Margin="0,0,14,0" Click="UpdateSecond_Click" />
-                            <Button x:Name="UpdateMain" Style="{StaticResource Primary}" Click="UpdateMain_Click" />
-                        </StackPanel>
-                        <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Accent}" Margin="0,1,10,0" VerticalAlignment="Top" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock x:Name="UpdateTitle" Style="{StaticResource Body}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock x:Name="UpdateDate" Style="{StaticResource Dim}" Margin="0,2,0,0" />
-                            <TextBlock x:Name="UpdateNews" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                            <Grid x:Name="UpdateBar" Height="4" Margin="0,10,0,0" MaxWidth="420" HorizontalAlignment="Left" Width="420">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition x:Name="UpdateDone" Width="0*" />
-                                    <ColumnDefinition x:Name="UpdateLeft" Width="1*" />
-                                </Grid.ColumnDefinitions>
-                                <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource B.Track}" />
-                                <Border CornerRadius="2" Background="{DynamicResource B.Accent}" />
-                            </Grid>
-                            <TextBlock x:Name="UpdateNote" Style="{StaticResource Body}" Foreground="{DynamicResource B.Dim}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
                 <Border x:Name="AdminBanner" Style="{StaticResource Banner}" Visibility="Collapsed">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{DynamicResource L.Btn.Elevate}" Click="Elevate_Click" />
@@ -861,8 +838,86 @@
                     </StackPanel>
                 </Border>
 
-                <TextBlock Text="{Binding Sys.Version}" Style="{StaticResource Dim}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Sys.Version}" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource LinkButton}" Content="{DynamicResource L.News.Open}" Margin="12,0,0,0" Click="NewsOpen_Click" />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- ================= STATUS BAR =================
+             As in ClipShelf and MediaDeck, an update waits at the bottom right: offered, its download, then
+             ready with "Install". Shown only while there is one (filled by ShowUpdate). -->
+        <Border x:Name="StatusBar" Grid.Row="2" Height="30" Padding="16,0" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0"
+                Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="12" Foreground="{DynamicResource B.Accent}" Margin="0,0,8,0" />
+                <Button x:Name="StatusOpen" Style="{StaticResource LinkButton}" ToolTip="{DynamicResource L.Up.OpenTip}" Click="StatusOpen_Click">
+                    <TextBlock x:Name="StatusText" />
+                </Button>
+                <Grid x:Name="StatusTrack" Width="80" Height="4" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="StatusDone" Width="0*" />
+                        <ColumnDefinition x:Name="StatusLeft" Width="1*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource B.Track}" />
+                    <Border CornerRadius="2" Background="{DynamicResource B.Accent}" />
+                </Grid>
+                <TextBlock x:Name="StatusPercent" Style="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <Button x:Name="StatusInstall" Style="{StaticResource LinkButton}" Foreground="{DynamicResource B.Text}" Margin="10,0,0,0"
+                        ToolTip="{DynamicResource L.Up.InstallTip}" Click="StatusInstall_Click">
+                    <TextBlock Text="{DynamicResource L.Up.StatusInstall}" TextDecorations="Underline" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- ================= DIALOG =================
+             One window over the pages, as the dialogs of ClipShelf and MediaDeck: the update (offered, its
+             download, ready) or what's new. The header stays usable. Filled by OpenUpdate / OpenNews. -->
+        <Grid x:Name="DialogLayer" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="10" Background="#8C000000" Visibility="Collapsed">
+            <Border x:Name="DialogCard" Style="{StaticResource Card}" Width="560" Margin="24" Padding="24,20,24,20"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <StackPanel x:Name="NewsNav" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                            <Button x:Name="NewsOlder" Style="{StaticResource IconButton}" Content="&#xE76B;" FontSize="11"
+                                    ToolTip="{DynamicResource L.News.Older}" Click="NewsOlder_Click" />
+                            <TextBlock x:Name="NewsWhere" Style="{StaticResource Dim}" MinWidth="40" TextAlignment="Center" VerticalAlignment="Center" />
+                            <Button x:Name="NewsNewer" Style="{StaticResource IconButton}" Content="&#xE76C;" FontSize="11"
+                                    ToolTip="{DynamicResource L.News.Newer}" Click="NewsNewer_Click" />
+                        </StackPanel>
+                        <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource B.Hover}" VerticalAlignment="Top">
+                            <TextBlock x:Name="DialogGlyph" Style="{StaticResource Glyph}" FontSize="16" Foreground="{DynamicResource B.Accent}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="DialogTitle" Style="{StaticResource H2}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DialogDate" Style="{StaticResource Dim}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button x:Name="DialogSecond" Style="{StaticResource Ghost}" Margin="0,0,8,0" Click="DialogSecond_Click" />
+                        <Button x:Name="DialogMain" Style="{StaticResource Primary}" Click="DialogMain_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="DialogNote" DockPanel.Dock="Bottom" Style="{StaticResource Dim}" FontSize="12.5" TextWrapping="Wrap" TextTrimming="None"
+                               Margin="0,16,0,0" />
+                    <StackPanel x:Name="DialogProgress" DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                        <TextBlock x:Name="DialogPercent" Style="{StaticResource Dim}" FontSize="12.5" />
+                        <Grid Height="6" Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="DialogDone" Width="0*" />
+                                <ColumnDefinition x:Name="DialogLeft" Width="1*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.ColumnSpan="2" CornerRadius="3" Background="{DynamicResource B.Track}" />
+                            <Border CornerRadius="3" Background="{DynamicResource B.Accent}" />
+                        </Grid>
+                    </StackPanel>
+                    <!-- several versions skipped: their news scroll, so that the buttons stay in view -->
+                    <ScrollViewer x:Name="DialogScroll" Margin="0,18,0,0" MaxHeight="400" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel x:Name="DialogList" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

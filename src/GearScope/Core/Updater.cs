@@ -317,10 +317,10 @@ namespace GearScope
         }
 
         /// <summary>Test mode (--snapshot): shows a state without any network.</summary>
-        public static void Pretend(Stage state, Release release, double share = 0, bool waiting = false)
+        public static void Pretend(Stage state, Release release, double share = 0, bool waiting = false, IReadOnlyList<Release> newer = null)
         {
             Found = release;
-            Newer = release == null ? Array.Empty<Release>() : new[] { release };
+            Newer = newer ?? (release == null ? Array.Empty<Release>() : new[] { release });
             State = state;
             Share = share;
             Waiting = waiting;

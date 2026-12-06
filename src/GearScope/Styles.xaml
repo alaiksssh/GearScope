@@ -182,6 +182,13 @@
         <Setter Property="FontWeight" Value="Normal" />
     </Style>
 
+    <!-- the quiet button of a dialog ("Later", "Cancel"), next to a Primary one -->
+    <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource Primary}">
+        <Setter Property="Foreground" Value="{DynamicResource B.Text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
     <Style x:Key="LinkButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource B.Accent}" />
         <Setter Property="Cursor" Value="Hand" />

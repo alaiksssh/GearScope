@@ -132,6 +132,9 @@ namespace GearScope
                     sb.AppendLine("charge guess " + string.Join(" ", seen) + " (expected 64 63 63 64 65c 66c 68c 68c 68c 67 stall:ok)");
                     sb.AppendLine("update sha=" + Updater.ShaOf("0123ABCD *GearScope-Setup-9.9.9.exe\r\n") + " (expected 0123abcd)");
                     sb.AppendLine("update enabled here=" + Updater.Enabled() + " (expected False outside Program Files)");
+                    // the news must list the version built, newest first: a release without them shows nothing new
+                    bool sorted = News.All.Zip(News.All.Skip(1), (newer, older) => newer.Version > older.Version).All(ok => ok);
+                    sb.AppendLine("news current=" + Updater.Current + " listed=" + (News.Of(Updater.Current) != null) + " sorted=" + sorted + " (expected listed=True sorted=True)");
                 }
                 catch (Exception ex) { sb.AppendLine("update: " + ex.GetType().Name + " " + ex.Message); }
                 File.WriteAllText(selftest + 1 < e.Args.Length ? e.Args[selftest + 1] : Path.Combine(Paths.DataDir, "selftest.txt"), sb.ToString());
@@ -180,6 +183,7 @@ namespace GearScope
             Theme.Apply(Settings.Current.Theme, Settings.Current.Accent);
             Loc.Apply(Settings.Current.Language);
             if (snapshot) Settings.ReadOnly = true;
+            News.Init();
             Log.Write("Start " + Updater.Current + ", admin=" + Elevation.IsAdmin + ", args=" + string.Join(" ", e.Args));
 
             VM = new MainVM();
@@ -222,12 +226,15 @@ namespace GearScope
 
         // ---------------- updates ----------------
         Version _announced;
+        /// <summary>A version announced whose window has not shown yet: it waits for the dashboard.</summary>
+        Version _windowFor;
         bool _announceAfterGame;
         Updater.Stage _trayStage;
         WinForms.ToolStripItem _downloadItem;
 
-        /// <summary>A newer version is told once, by a notification, never over a full-screen game: it
-        /// waits for the game to end. The tray menu and the dashboard banner follow every change.</summary>
+        /// <summary>A newer version is told once, never over a full-screen game (it waits for the game to
+        /// end): in its window when the dashboard is open, otherwise by a notification, and the window
+        /// opens with the dashboard. The tray menu and the status bar follow every change.</summary>
         void OnUpdateChanged()
         {
             // The menu is rebuilt when the stage changes; during the download only its percent moves,
@@ -241,7 +248,19 @@ namespace GearScope
             if (Engine.FullScreen) { _announceAfterGame = true; return; }
             _announced = found.Version;
             _announceAfterGame = false;
-            _tray?.ShowBalloonTip(10000, Loc.F("Up.Available", found.Version), Loc.T("Up.Balloon"), WinForms.ToolTipIcon.Info);
+            _windowFor = found.Version;
+            if (_main != null && _main.IsVisible && _main.WindowState != WindowState.Minimized) _main.ShowPending();
+            else _tray?.ShowBalloonTip(10000, Loc.F("Up.Available", found.Version), Loc.T("Up.Balloon"), WinForms.ToolTipIcon.Info);
+        }
+
+        /// <summary>Whether the window of a version just announced is still to be shown; it shows once.</summary>
+        public bool TakeAnnounce()
+        {
+            var found = Updater.Found;
+            bool show = _windowFor != null && found != null && found.Version == _windowFor
+                && (Updater.State == Updater.Stage.Offered || Updater.State == Updater.Stage.Failed);
+            if (show) _windowFor = null;
+            return show;
         }
 
         /// <summary>"Installer et redémarrer": during the download it waits for the end, then the
@@ -509,25 +528,53 @@ namespace GearScope
                 Render(skWin, Path.Combine(dir, "skeleton.png"));
                 skWin.Close();
                 if (VM.Devices.Count > 0) { var bw = new BatteryWindow(VM.Devices[0]); Render(bw, Path.Combine(dir, "battery.png")); bw.Close(); }
-                // the banner of an update at each stage (normally only when GitHub has a newer version)
+                // the window of an update at each stage, then the status bar alone, then what's new
+                // (normally only when GitHub has a newer version, or after an update)
                 var fake = new Updater.Release
                 {
                     Version = new Version(9, 9, 9),
                     Notes = "### Nouveautés\n- Premier point.\n- Second point.\n\n### What's new\n- First point.\n- Second point.\n",
                     Published = new DateTime(2026, 12, 6),
                 };
-                _main.SelectPage(0);
-                foreach (var (stage, share, name) in new[] { (Updater.Stage.Offered, 0.0, "update-offered"), (Updater.Stage.Downloading, 0.42, "update-downloading"), (Updater.Stage.Ready, 1.0, "update-ready") })
+                var older = new Updater.Release
                 {
-                    Updater.Pretend(stage, fake, share);
-                    _main.ShowUpdate();
+                    Version = new Version(9, 9, 8),
+                    Notes = "### Nouveautés\n- Point plus ancien.\n\n### What's new\n- Older point.\n",
+                    Published = new DateTime(2026, 12, 5),
+                };
+                _main.SelectPage(0);
+                // the app follows the updater through OnUpdateChanged, not hooked in this mode
+                Action follow = _main.ShowUpdate;
+                Updater.Changed += follow;
+                foreach (var (stage, share, waiting, name) in new[] { (Updater.Stage.Offered, 0.0, false, "update-offered"), (Updater.Stage.Downloading, 0.42, false, "update-downloading"),
+                    (Updater.Stage.Downloading, 0.42, true, "update-waiting"), (Updater.Stage.Ready, 1.0, false, "update-ready"), (Updater.Stage.Failed, 0.0, false, "update-failed") })
+                {
+                    Updater.Pretend(stage, fake, share, waiting);
+                    _main.OpenUpdate();
                     Render(_main, Path.Combine(dir, name + ".png"));
                 }
+                Updater.Pretend(Updater.Stage.Offered, fake, newer: new[] { fake, older });
+                _main.OpenUpdate();
+                Render(_main, Path.Combine(dir, "update-several.png"));
                 Loc.Apply("fr");
-                _main.ShowUpdate();
+                Updater.Pretend(Updater.Stage.Ready, fake, 1);
                 Render(_main, Path.Combine(dir, "update-ready-fr.png"));
+                Updater.Pretend(Updater.Stage.Downloading, fake, 0.42);
+                _main.CloseForTests();
+                Render(_main, Path.Combine(dir, "status-downloading-fr.png"));
+                Updater.Pretend(Updater.Stage.Ready, fake, 1);
+                Render(_main, Path.Combine(dir, "status-ready-fr.png"));
+                Loc.Apply("en");
+                Updater.Pretend(Updater.Stage.Offered, fake);
+                Render(_main, Path.Combine(dir, "status-offered.png"));
                 Updater.Pretend(Updater.Stage.None, null);
-                _main.ShowUpdate();
+                _main.OpenNews(Updater.Current, false);
+                Render(_main, Path.Combine(dir, "news.png"));
+                Loc.Apply("fr");
+                _main.OpenNews(News.All[^1].Version, false);
+                Render(_main, Path.Combine(dir, "news-oldest-fr.png"));
+                _main.CloseForTests();
+                Updater.Changed -= follow;
                 Loc.Apply("fr");
                 _main.SelectPage(0); Render(_main, Path.Combine(dir, "dashboard-fr.png"));
                 _main.SelectPage(1); Render(_main, Path.Combine(dir, "widgets-fr.png"));
@@ -632,7 +679,7 @@ namespace GearScope
                 Settings.Save();
             }
             _tray.MouseClick += (s, e) => { if (e.Button == WinForms.MouseButtons.Left) ShowMain(); };
-            // The notification of an update opens the dashboard, where its banner is.
+            // The notification of an update opens the dashboard, where its window shows.
             _tray.BalloonTipClicked += (s, e) => { if (Updater.Found != null) ShowMain(); };
         }
 
@@ -654,6 +701,7 @@ namespace GearScope
             _main.Topmost = true;
             _main.Topmost = false;
             UpdateMode();
+            _main.ShowPending();
         }
 
         public void HideMain()

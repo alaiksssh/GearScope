@@ -88,6 +88,7 @@ namespace GearScope
             RefreshWidgets();
             RefreshDiag();
             ShowUpdate();
+            if (_dialog == DialogKind.WhatsNew) ShowNews(_newsIndex);
         }
 
         // ================= window =================
@@ -463,70 +464,242 @@ namespace GearScope
             try { Process.Start(new ProcessStartInfo("explorer.exe", letter + "\\") { UseShellExecute = false }); } catch { }
         }
 
-        // ================= banners =================
-        /// <summary>"Plus tard" hides the banner of that version at that stage; it shows again when the
-        /// download is done, or for a newer version.</summary>
-        static string _updateHidden;
+        // ================= update and what's new =================
+        // As in ClipShelf and MediaDeck: a newer version shows in a window over the pages (what it brings,
+        // the bar of its download, then "Install and restart"); closed, it waits in the status bar at the
+        // bottom right. The same window shows what's new once after an update.
+        enum DialogKind { None, Update, WhatsNew }
+        DialogKind _dialog;
+        int _newsIndex;
+        bool _newsAfterUpdate;
+        string _updateListKey;
 
-        string UpdateKey => Updater.Found == null ? null : Updater.Found.Version + "/" + (Updater.State == Updater.Stage.Ready ? "ready" : "offer");
+        public bool DialogOpen => _dialog != DialogKind.None;
 
-        /// <summary>The banner of a newer version: its news (of every version skipped), the bar of its
-        /// download, and what can be done now.</summary>
+        /// <summary>Follows every change of the update: the status bar, and the window when it is open.</summary>
         public void ShowUpdate()
+        {
+            ShowUpdateStatus();
+            if (_dialog == DialogKind.Update) RenderUpdate();
+        }
+
+        void ShowUpdateStatus()
         {
             var found = Updater.Found;
             var state = Updater.State;
-            if (found == null || state == Updater.Stage.None || UpdateKey == _updateHidden)
+            if (found == null || state == Updater.Stage.None)
             {
-                UpdateBanner.Visibility = Visibility.Collapsed;
+                StatusBar.Visibility = Visibility.Collapsed;
                 return;
             }
-            UpdateBanner.Visibility = Visibility.Visible;
+            StatusBar.Visibility = Visibility.Visible;
             bool ready = state == Updater.Stage.Ready, downloading = state == Updater.Stage.Downloading;
-            UpdateTitle.Text = Loc.F(ready ? "Up.Ready" : "Up.Available", found.Version);
-            var lines = new List<string>();
+            StatusText.Text = ready ? Loc.F("Up.StatusReady", found.Version)
+                : downloading ? Loc.F(Updater.Waiting ? "Up.StatusWaiting" : "Up.StatusDownloading", found.Version)
+                : Loc.F("Up.Available", found.Version);
+            StatusTrack.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
+            StatusPercent.Visibility = StatusTrack.Visibility;
+            StatusDone.Width = new GridLength(Updater.Share, GridUnitType.Star);
+            StatusLeft.Width = new GridLength(1 - Updater.Share, GridUnitType.Star);
+            StatusPercent.Text = Loc.F("Up.Percent", Math.Round(Updater.Share * 100));
+            StatusInstall.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void StatusOpen_Click(object sender, RoutedEventArgs e) => OpenUpdate();
+
+        void StatusInstall_Click(object sender, RoutedEventArgs e) => App.Instance.InstallUpdate();
+
+        /// <summary>
+        /// Opens what waits for the dashboard, one window at a time: the news of the version just
+        /// installed first, then a newer version found. Called when the dashboard shows and when its
+        /// window closes.
+        /// </summary>
+        public void ShowPending()
+        {
+            if (DialogOpen || !IsVisible || WindowState == WindowState.Minimized) return;
+            var news = News.Pending;
+            if (news != null) OpenNews(news, true);
+            else if (App.Instance.TakeAnnounce()) OpenUpdate();
+        }
+
+        void OpenDialog(DialogKind kind)
+        {
+            _dialog = kind;
+            DialogLayer.Visibility = Visibility.Visible;
+            NewsNav.Visibility = kind == DialogKind.WhatsNew ? Visibility.Visible : Visibility.Collapsed;
+            DialogScroll.ScrollToTop();
+        }
+
+        void CloseDialog()
+        {
+            var was = _dialog;
+            _dialog = DialogKind.None;
+            DialogLayer.Visibility = Visibility.Collapsed;
+            if (was == DialogKind.WhatsNew && _newsAfterUpdate)
+            {
+                _newsAfterUpdate = false;
+                News.Seen();
+            }
+            Dispatcher.BeginInvoke(new Action(ShowPending), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>The window of the newer version.</summary>
+        public void OpenUpdate()
+        {
+            if (Updater.Found == null || Updater.State == Updater.Stage.None) return;
+            _updateListKey = null;
+            OpenDialog(DialogKind.Update);
+            RenderUpdate();
+        }
+
+        void RenderUpdate()
+        {
+            var found = Updater.Found;
+            var state = Updater.State;
+            if (found == null || state == Updater.Stage.None) { CloseDialog(); return; }
+            bool ready = state == Updater.Stage.Ready, downloading = state == Updater.Stage.Downloading;
+            bool offer = state == Updater.Stage.Offered || state == Updater.Stage.Failed;
+            DialogGlyph.Text = "\uE72C";
+            DialogTitle.Text = Loc.F(ready ? "Up.Ready" : "Up.Available", found.Version);
             var newer = Updater.Newer;
             // The day each version came out: under the title for one, by its number for several.
-            UpdateDate.Text = newer.Count == 1 ? Updater.LongDate(newer[0].Published, Loc.Current) : "";
-            UpdateDate.Visibility = UpdateDate.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            foreach (var release in newer)
+            DialogDate.Text = newer.Count == 1 ? Updater.LongDate(newer[0].Published, Loc.Current) : "";
+            DialogDate.Visibility = DialogDate.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // The list moves only with the versions or the language, not with each percent of the download.
+            string key = string.Join(",", newer.Select(r => r.Version)) + "/" + Loc.Current;
+            if (key != _updateListKey)
             {
-                var items = Updater.NewsOf(release.Notes, Loc.Current);
-                if (items.Count == 0) continue;
-                string day = Updater.LongDate(release.Published, Loc.Current);
-                if (newer.Count > 1) lines.Add(day.Length > 0 ? Loc.F("Up.VersionDated", release.Version, day) : Loc.F("Up.VersionNotes", release.Version));
-                lines.AddRange(items.Select(i => "•  " + i));
+                _updateListKey = key;
+                DialogList.Children.Clear();
+                var releases = newer.Select(r => (Release: r, Items: Updater.NewsOf(r.Notes, Loc.Current))).Where(r => r.Items.Count > 0).ToList();
+                foreach (var (release, items) in releases)
+                {
+                    if (releases.Count > 1) DialogList.Children.Add(VersionHeading(release.Version, Updater.LongDate(release.Published, Loc.Current)));
+                    foreach (string item in items) DialogList.Children.Add(NewsLine("\uE73E", item));
+                }
+                if (releases.Count == 0) DialogList.Children.Add(NewsLine("\uE73E", Loc.T("Up.NoNotes")));
             }
-            UpdateNews.Text = lines.Count > 0 ? string.Join("\n", lines) : Loc.T("Up.NoNotes");
-            UpdateBar.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
-            UpdateDone.Width = new GridLength(Updater.Share, GridUnitType.Star);
-            UpdateLeft.Width = new GridLength(1 - Updater.Share, GridUnitType.Star);
-            UpdateNote.Text = state switch
+            DialogProgress.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
+            DialogPercent.Text = Loc.F("Up.Progress", Math.Round(Updater.Share * 100));
+            DialogDone.Width = new GridLength(Updater.Share, GridUnitType.Star);
+            DialogLeft.Width = new GridLength(1 - Updater.Share, GridUnitType.Star);
+            DialogNote.Visibility = Visibility.Visible;
+            DialogNote.Text = state switch
             {
                 Updater.Stage.Failed => Loc.T("Up.Failed"),
                 Updater.Stage.Ready => Loc.T("Up.ReadyNote"),
                 Updater.Stage.Offered => Loc.T("Up.OfferNote"),
-                _ => Updater.Waiting ? Loc.T("Up.WaitingNote") : Loc.F("Up.Downloading", found.Version, Math.Round(Updater.Share * 100)) + "\n" + Loc.T("Up.DownloadingNote"),
+                _ => Loc.T(Updater.Waiting ? "Up.WaitingNote" : "Up.DownloadingNote"),
             };
-            UpdateNote.Foreground = state == Updater.Stage.Failed ? Theme.Brush("Low") : Theme.Brush("Dim");
-            bool offer = state == Updater.Stage.Offered || state == Updater.Stage.Failed;
-            UpdateMain.Content = Loc.T(offer ? "Up.Download" : Updater.Waiting ? "Up.Waiting" : "Up.Install");
-            UpdateMain.IsEnabled = !Updater.Waiting;
-            UpdateSecond.Content = Loc.T(Updater.Waiting ? "Up.Cancel" : "Up.Later");
+            DialogNote.SetResourceReference(TextBlock.ForegroundProperty, state == Updater.Stage.Failed ? "B.Low" : "B.Dim");
+            DialogSecond.Visibility = Visibility.Visible;
+            DialogSecond.Content = Loc.T(Updater.Waiting ? "Up.Cancel" : "Up.Later");
+            // A failed download is offered again: "Download" starts it over.
+            DialogMain.Content = Loc.T(offer ? "Up.Download" : Updater.Waiting ? "Up.Waiting" : "Up.Install");
+            DialogMain.IsEnabled = !Updater.Waiting;
         }
 
-        void UpdateMain_Click(object sender, RoutedEventArgs e)
+        /// <summary>What's new in <paramref name="version"/>. After an update (<paramref name="afterUpdate"/>),
+        /// a version without news is only marked as seen; from Settings, the newest news shows instead.</summary>
+        public void OpenNews(Version version, bool afterUpdate)
         {
-            if (Updater.State == Updater.Stage.Offered || Updater.State == Updater.Stage.Failed) Updater.Download();
+            int index = Array.FindIndex(News.All, n => n.Version == version);
+            if (index < 0)
+            {
+                if (afterUpdate) { News.Seen(); ShowPending(); return; }
+                index = 0;
+            }
+            _newsAfterUpdate = afterUpdate;
+            OpenDialog(DialogKind.WhatsNew);
+            ShowNews(index);
+        }
+
+        void ShowNews(int index)
+        {
+            if (index < 0 || index >= News.All.Length) return;
+            _newsIndex = index;
+            var entry = News.All[index];
+            DialogGlyph.Text = "\uE789";
+            DialogTitle.Text = Loc.F("News.Title", entry.Version);
+            DialogDate.Text = Updater.LongDate(entry.Date, Loc.Current);
+            DialogDate.Visibility = Visibility.Visible;
+            DialogList.Children.Clear();
+            foreach (var item in entry.Items) DialogList.Children.Add(NewsLine(item.Glyph, item.Text));
+            DialogProgress.Visibility = Visibility.Collapsed;
+            DialogNote.Visibility = Visibility.Collapsed;
+            DialogSecond.Visibility = Visibility.Collapsed;
+            DialogMain.Content = Loc.T("News.Ok");
+            DialogMain.IsEnabled = true;
+            NewsOlder.IsEnabled = index < News.All.Length - 1;
+            NewsNewer.IsEnabled = index > 0;
+            NewsOlder.Opacity = NewsOlder.IsEnabled ? 1 : 0.35;
+            NewsNewer.Opacity = NewsNewer.IsEnabled ? 1 : 0.35;
+            NewsWhere.Text = Loc.F("News.Page", News.All.Length - index, News.All.Length);
+            DialogScroll.ScrollToTop();
+        }
+
+        /// <summary>Test mode (--snapshot): closes the window without marking anything as seen.</summary>
+        public void CloseForTests()
+        {
+            _dialog = DialogKind.None;
+            DialogLayer.Visibility = Visibility.Collapsed;
+        }
+
+        void NewsOlder_Click(object sender, RoutedEventArgs e) => ShowNews(_newsIndex + 1);
+        void NewsNewer_Click(object sender, RoutedEventArgs e) => ShowNews(_newsIndex - 1);
+        void NewsOpen_Click(object sender, RoutedEventArgs e) => OpenNews(Updater.Current, false);
+
+        /// <summary>One line of news: its symbol in the main colour, then its text.</summary>
+        FrameworkElement NewsLine(string glyph, string text)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var symbol = new TextBlock { Text = glyph, Style = (Style)FindResource("Glyph"), FontSize = 15, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 12, 0) };
+            symbol.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
+            var words = new TextBlock { Text = text, Style = (Style)FindResource("Body"), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None };
+            DockPanel.SetDock(symbol, Dock.Left);
+            row.Children.Add(symbol);
+            row.Children.Add(words);
+            return row;
+        }
+
+        /// <summary>Several versions skipped: the number of each above its news, with its day.</summary>
+        FrameworkElement VersionHeading(Version version, string day)
+        {
+            var heading = new TextBlock { Style = (Style)FindResource("Dim"), FontSize = 13, Margin = new Thickness(0, DialogList.Children.Count == 0 ? 0 : 6, 0, 8) };
+            heading.Inlines.Add(new System.Windows.Documents.Run(Loc.F("Up.VersionNotes", version)) { FontWeight = FontWeights.SemiBold });
+            if (day.Length > 0) heading.Inlines.Add(new System.Windows.Documents.Run("   " + day));
+            return heading;
+        }
+
+        void DialogMain_Click(object sender, RoutedEventArgs e)
+        {
+            if (_dialog == DialogKind.WhatsNew) CloseDialog();
+            else if (Updater.State == Updater.Stage.Offered || Updater.State == Updater.Stage.Failed) Updater.Download();
             else App.Instance.InstallUpdate();
         }
 
-        void UpdateSecond_Click(object sender, RoutedEventArgs e)
+        void DialogSecond_Click(object sender, RoutedEventArgs e)
         {
-            if (Updater.Waiting) { Updater.StopWaiting(); return; }
-            _updateHidden = UpdateKey;
-            ShowUpdate();
+            if (_dialog == DialogKind.Update && Updater.Waiting) Updater.StopWaiting();
+            else CloseDialog();
         }
+
+        /// <summary>Esc closes the window, Enter is its main button, the arrows go through the news.</summary>
+        bool DialogKey(KeyEventArgs e)
+        {
+            if (!DialogOpen) return false;
+            switch (e.Key)
+            {
+                case Key.Escape: CloseDialog(); break;
+                case Key.Enter: if (DialogMain.IsEnabled) DialogMain_Click(DialogMain, e); break;
+                case Key.Left when _dialog == DialogKind.WhatsNew: ShowNews(_newsIndex + 1); break;
+                case Key.Right when _dialog == DialogKind.WhatsNew: ShowNews(_newsIndex - 1); break;
+                default: return false;
+            }
+            e.Handled = true;
+            return true;
+        }
+
         void UpdateWelcome()
         {
             bool show = !Settings.Current.WelcomeDismissed && !Settings.Current.CompactOpen && !Settings.Current.PlayerOpen;
@@ -941,6 +1114,7 @@ namespace GearScope
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
+            if (_hkCapture == 0 && DialogKey(e)) return;
             if (_hkCapture == 0) { base.OnPreviewKeyDown(e); return; }
             e.Handled = true;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
