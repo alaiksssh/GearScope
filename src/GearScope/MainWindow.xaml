@@ -1,0 +1,864 @@
+<Window x:Class="GearScope.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:GearScope.Controls"
+        Title="GearScope" Width="1290" Height="850" MinWidth="760" MinHeight="480"
+        Background="{DynamicResource B.Bg}" Foreground="{DynamicResource B.Text}"
+        FontFamily="{StaticResource Ui}" Icon="app.ico" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- one "label ...... value" line -->
+        <Style x:Key="Line" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,5,0,0" />
+            <Setter Property="LastChildFill" Value="True" />
+        </Style>
+        <Style x:Key="LineValue" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="BlockHeader" TargetType="DockPanel">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style x:Key="MediaBtn" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="52" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ================= HEADER ================= -->
+        <Grid Grid.Row="0" Margin="18,0,8,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Source="app.ico" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="GearScope" FontSize="14" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="28,0,0,0" VerticalAlignment="Center"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                <RadioButton x:Name="NavDash" Style="{StaticResource Nav}" Content="{DynamicResource L.Nav.Dashboard}" IsChecked="True" Checked="Nav_Checked" />
+                <RadioButton x:Name="NavSkins" Style="{StaticResource Nav}" Content="{DynamicResource L.Nav.Widgets}" Checked="Nav_Checked" />
+                <RadioButton x:Name="NavGames" Style="{StaticResource Nav}" Content="{DynamicResource L.Nav.Games}" Checked="Nav_Checked" />
+                <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Content="{DynamicResource L.Nav.Settings}" Checked="Nav_Checked" />
+            </StackPanel>
+            <StackPanel x:Name="DashTools" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                <ToggleButton x:Name="LockBtn" Style="{StaticResource ToolToggle}" Content="&#xE785;" Click="Lock_Click" />
+                <Button x:Name="BlocksBtn" Style="{StaticResource IconButton}" Content="&#xE8A9;" ToolTip="{DynamicResource L.Tip.Blocks}"
+                        Click="Blocks_Click" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="{DynamicResource L.Tip.Reset}" Click="Reset_Click" />
+            </StackPanel>
+            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource IconButton}" Content="&#xE944;" ToolTip="{DynamicResource L.Tip.Bar}" Click="Compact_Click" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE8D6;" ToolTip="{DynamicResource L.Tip.Player}" Click="Player_Click" />
+                <Border Width="1" Height="18" Background="{DynamicResource B.Border}" Margin="6,0" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE921;" FontSize="10" ToolTip="{DynamicResource L.Tip.Min}" Click="Min_Click" />
+                <Button x:Name="MaxBtn" Style="{StaticResource IconButton}" Content="&#xE922;" FontSize="10" ToolTip="{DynamicResource L.Tip.Max}" Click="Max_Click" />
+                <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" FontSize="10" ToolTip="{DynamicResource L.Tip.Close}" Click="Close_Click" />
+            </StackPanel>
+        </Grid>
+
+        <!-- ================= DASHBOARD ================= -->
+        <ScrollViewer x:Name="DashPage" Grid.Row="1" Margin="0,0,6,6" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                      Padding="16,4,16,16" Focusable="False">
+            <StackPanel>
+                <!-- a newer version: offered, its download, then ready (filled by ShowUpdate) -->
+                <Border x:Name="UpdateBanner" Style="{StaticResource Banner}" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button x:Name="UpdateSecond" Style="{StaticResource LinkButton}" VerticalAlignment="Center" Margin="0,0,14,0" Click="UpdateSecond_Click" />
+                            <Button x:Name="UpdateMain" Style="{StaticResource Primary}" Click="UpdateMain_Click" />
+                        </StackPanel>
+                        <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Accent}" Margin="0,1,10,0" VerticalAlignment="Top" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock x:Name="UpdateTitle" Style="{StaticResource Body}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock x:Name="UpdateNews" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <Grid x:Name="UpdateBar" Height="4" Margin="0,10,0,0" MaxWidth="420" HorizontalAlignment="Left" Width="420">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition x:Name="UpdateDone" Width="0*" />
+                                    <ColumnDefinition x:Name="UpdateLeft" Width="1*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource B.Track}" />
+                                <Border CornerRadius="2" Background="{DynamicResource B.Accent}" />
+                            </Grid>
+                            <TextBlock x:Name="UpdateNote" Style="{StaticResource Body}" Foreground="{DynamicResource B.Dim}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="AdminBanner" Style="{StaticResource Banner}" Visibility="Collapsed">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{DynamicResource L.Btn.Elevate}" Click="Elevate_Click" />
+                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Warn}" Margin="0,0,10,0" />
+                        <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource L.Banner.Admin}" />
+                    </DockPanel>
+                </Border>
+                <Border x:Name="WelcomeBanner" Style="{StaticResource Banner}" Visibility="Collapsed">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Click="Welcome_Close" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{DynamicResource L.Btn.OpenWidgets}" Margin="0,0,8,0" Click="Welcome_Open" />
+                        <TextBlock Text="&#xE790;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Accent}" Margin="0,0,10,0" />
+                        <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource L.Banner.Widgets}" />
+                    </DockPanel>
+                </Border>
+
+                <Canvas x:Name="Board" HorizontalAlignment="Left">
+
+                    <!-- ===== CPU ===== -->
+                    <Border Tag="cpu" Style="{StaticResource Card}" Width="300" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <c:TintIcon Source="/Assets/cpu.png" Brush="{DynamicResource B.Cpu}" Width="16" Height="16" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Cpu.Temp}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource L.Blk.cpu}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <c:Sparkline DockPanel.Dock="Bottom" Height="36" Values="{Binding Cpu.History}" Stroke="{DynamicResource B.Cpu}" />
+                            <ItemsControl DockPanel.Dock="Bottom" Height="24" Margin="0,10,0,8" ItemsSource="{Binding Cpu.Threads}"
+                                          ToolTip="{DynamicResource L.Tip.Cores}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <c:Bar Vertical="True" Width="7" HorizontalAlignment="Center" Value="{Binding Value}" Fill="{DynamicResource B.Cpu}" Track="{DynamicResource B.Track}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid>
+                                <Grid Width="84" Height="84" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
+                                    <Grid.ToolTip><c:GraphTip Title="CPU" Body="{Binding Cpu.Tip}" Values="{Binding Cpu.History}" Stroke="{DynamicResource B.Cpu}" /></Grid.ToolTip>
+                                    <c:Ring Value="{Binding Cpu.Load}" Thickness="8" Stroke="{DynamicResource B.Cpu}" Track="{DynamicResource B.Track}" />
+                                    <TextBlock Text="{Binding Cpu.LoadText}" Style="{StaticResource Big}" />
+                                </Grid>
+                                <StackPanel Margin="100,0,0,0">
+                                    <TextBlock Text="{Binding Cpu.Name}" Style="{StaticResource Strong}" ToolTip="{Binding Cpu.Name}" />
+                                    <DockPanel Style="{StaticResource Line}" Margin="0,8,0,0">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Clock}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Cpu.Clock}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Power}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Cpu.Power}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Cores}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Cpu.Threads.Count}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.cpu}" Kind="gauge" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== GPU ===== -->
+                    <Border Tag="gpu" Style="{StaticResource Card}" Width="300" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <c:TintIcon Source="/Assets/gpu.png" Brush="{DynamicResource B.Gpu}" Width="16" Height="16" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Gpu.Temp}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource L.Blk.gpu}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <c:Sparkline DockPanel.Dock="Bottom" Height="36" Values="{Binding Gpu.History}" Stroke="{DynamicResource B.Gpu}" />
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,8">
+                                <DockPanel>
+                                    <TextBlock Text="VRAM" Style="{StaticResource Dim}" />
+                                    <TextBlock Text="{Binding Gpu.Vram}" Style="{StaticResource LineValue}" />
+                                </DockPanel>
+                                <c:Bar Height="5" Margin="0,5,0,0" Value="{Binding Gpu.VramPct}" Fill="{DynamicResource B.Gpu}" Track="{DynamicResource B.Track}" />
+                            </StackPanel>
+                            <Grid>
+                                <Grid Width="84" Height="84" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
+                                    <Grid.ToolTip><c:GraphTip Title="GPU" Body="{Binding Gpu.Tip}" Values="{Binding Gpu.History}" Stroke="{DynamicResource B.Gpu}" /></Grid.ToolTip>
+                                    <c:Ring Value="{Binding Gpu.Load}" Thickness="8" Stroke="{DynamicResource B.Gpu}" Track="{DynamicResource B.Track}" />
+                                    <TextBlock Text="{Binding Gpu.LoadText}" Style="{StaticResource Big}" />
+                                </Grid>
+                                <StackPanel Margin="100,0,0,0">
+                                    <TextBlock Text="{Binding Gpu.Name}" Style="{StaticResource Strong}" ToolTip="{Binding Gpu.Name}" />
+                                    <DockPanel Style="{StaticResource Line}" Margin="0,8,0,0">
+                                        <TextBlock Text="{DynamicResource L.Lbl.HotSpot}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Gpu.HotSpot}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Clock}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Gpu.Clock}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Power}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Gpu.Power}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Fan}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Gpu.Fan}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.gpu}" Kind="gauge" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== RAM ===== -->
+                    <Border Tag="ram" Style="{StaticResource Card}" Width="300" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <c:TintIcon Source="/Assets/ram.png" Brush="{DynamicResource B.Ram}" Width="16" Height="16" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Ram.Total}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource L.Blk.ram}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <c:Sparkline DockPanel.Dock="Bottom" Height="36" Values="{Binding Ram.History}" Stroke="{DynamicResource B.Ram}" />
+                            <Grid>
+                                <Grid Width="84" Height="84" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
+                                    <Grid.ToolTip><c:GraphTip Title="{DynamicResource L.T.Memory}" Body="{Binding Ram.Tip}" Values="{Binding Ram.History}" Stroke="{DynamicResource B.Ram}" /></Grid.ToolTip>
+                                    <c:Ring Value="{Binding Ram.Pct}" Thickness="8" Stroke="{DynamicResource B.Ram}" Track="{DynamicResource B.Track}" />
+                                    <TextBlock Text="{Binding Ram.PctText}" Style="{StaticResource Big}" />
+                                </Grid>
+                                <StackPanel Margin="100,0,0,0">
+                                    <TextBlock Text="RAM" Style="{StaticResource Strong}" />
+                                    <DockPanel Style="{StaticResource Line}" Margin="0,8,0,0">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Used}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Ram.Used}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Available}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Ram.Available}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Line}" ToolTip="{DynamicResource L.Tip.Committed}">
+                                        <TextBlock Text="{DynamicResource L.Lbl.Committed}" Style="{StaticResource Dim}" />
+                                        <TextBlock Text="{Binding Ram.Commit}" Style="{StaticResource LineValue}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.ram}" Kind="gauge" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== WIRELESS DEVICES ===== -->
+                    <Border Tag="devices" Style="{StaticResource Card}" Width="300" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <TextBlock Text="&#xE702;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Ok}" Width="16" />
+                                <TextBlock Text="{DynamicResource L.Blk.devices}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <Grid>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None"
+                                           Visibility="{Binding NoDevices, Converter={StaticResource BoolVis}}"
+                                           Text="{DynamicResource L.Txt.NoDevices}" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Devices}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,12" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="Device_Click">
+                                                    <Grid.ToolTip><c:GraphTip Title="{Binding Name}" Body="{Binding TipBody}" Samples="{Binding BatHistory}" Stroke="{Binding Brush}" Caption="{DynamicResource L.Tip.Last24Click}" /></Grid.ToolTip>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="46" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid Width="46" Height="46">
+                                                        <c:Ring Value="{Binding Pct}" Thickness="4" Stroke="{Binding Brush}" Track="{DynamicResource B.Track}" />
+                                                        <c:TintIcon Source="{Binding Icon}" Brush="{Binding Brush}" Width="22" Height="22" />
+                                                        <TextBlock Text="{Binding Glyph}" FontSize="17" Foreground="{Binding Brush}"
+                                                                   HorizontalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" />
+                                                        <TextBlock Text="{Binding Time}" Style="{StaticResource Dim}" Margin="0,2,0,0" />
+                                                        <TextBlock Text="{Binding Life}" Style="{StaticResource Dim}" FontSize="10.5" Opacity="0.8" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE945;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Charge}" Margin="0,0,4,0"
+                                                                   Visibility="{Binding Charging, Converter={StaticResource BoolVis}}" />
+                                                        <TextBlock Text="{Binding PctText}" FontSize="16" FontWeight="Bold" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.devices}" Kind="list" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== DISKS ===== -->
+                    <Border Tag="disks" Style="{StaticResource Card}" Width="610" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <TextBlock Text="&#xEDA2;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Disk}" Width="16" />
+                                <TextBlock Text="{DynamicResource L.Blk.disks}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Drives}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,6,12" Background="Transparent" Cursor="Hand" Tag="{Binding Letter}"
+                                                            MouseLeftButtonUp="Drive_Click" ToolTip="{DynamicResource L.Tip.OpenDrive}">
+                                                    <DockPanel>
+                                                        <TextBlock Text="{Binding Free}" Style="{StaticResource Dim}" DockPanel.Dock="Right" />
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Strong}" Margin="0,0,10,0" />
+                                                    </DockPanel>
+                                                    <c:Bar Height="6" Margin="0,6,0,0" Value="{Binding Pct}" Fill="{Binding Brush}" Track="{DynamicResource B.Track}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Disks}" Margin="0,2,6,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,0,6">
+                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Body}" FontWeight="SemiBold" Width="56" TextAlignment="Right">
+                                                        <Run Text="{Binding Temp, Mode=OneWay, StringFormat={}{0:0} &#x00B0;C, TargetNullValue=-}" />
+                                                    </TextBlock>
+                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Dim}" Width="90" TextAlignment="Right">
+                                                        <Run Text="{Binding Activity, Mode=OneWay, StringFormat={}{0:0} % busy, TargetNullValue=''}" />
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Dim}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.disks}" Kind="bars" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== NOW PLAYING ===== -->
+                    <Border Tag="media" Style="{StaticResource Card}" Width="610" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Liked}" Width="16" />
+                                <TextBlock Text="{DynamicResource L.Blk.media}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <Grid DockPanel.Dock="Bottom" Height="44">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Style="{StaticResource MediaBtn}" Content="&#xE892;" ToolTip="{DynamicResource L.Tip.Prev}" Tag="prev" Click="Media_Click" />
+                                    <Button Tag="toggle" Click="Media_Click" Margin="14,0" Width="42" Height="42" Cursor="Hand" Focusable="False" ToolTip="{DynamicResource L.Tip.PlayPause}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Grid>
+                                                    <Ellipse x:Name="E" Fill="{DynamicResource B.Text}" />
+                                                    <TextBlock Text="{Binding Media.PlayGlyph}" FontFamily="{StaticResource Icons}" FontSize="15"
+                                                               Foreground="{DynamicResource B.Bg}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="E" Property="Fill" Value="{DynamicResource B.Accent}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button Style="{StaticResource MediaBtn}" Content="&#xE893;" ToolTip="{DynamicResource L.Tip.Next}" Tag="next" Click="Media_Click" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid DockPanel.Dock="Bottom" Margin="0,10,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="42" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="42" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Media.Pos}" Style="{StaticResource Dim}" FontSize="11" VerticalAlignment="Center" />
+                                <c:Bar Grid.Column="1" Height="4" Value="{Binding Media.Pct}" Fill="{DynamicResource B.Accent}" Track="{DynamicResource B.Track}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Media.Len}" Style="{StaticResource Dim}" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <Grid>
+                                <Border Width="84" Height="84" CornerRadius="12" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource B.Track}">
+                                    <Grid>
+                                        <TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" FontSize="26" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                                        <Border CornerRadius="12">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="{Binding Media.Cover}" Stretch="UniformToFill" />
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Margin="100,4,0,0">
+                                    <TextBlock Text="{Binding Media.Title}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Media.Title}" />
+                                    <TextBlock Text="{Binding Media.Artist}" Style="{StaticResource Dim}" FontSize="12.5" Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding Media.Source}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.media}" Kind="media" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== PROCESSES ===== -->
+                    <Border Tag="procs" Style="{StaticResource Card}" Width="610" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Accent}" Width="16" />
+                                <TextBlock Text="{DynamicResource L.Blk.procs}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid.Resources>
+                                    <DataTemplate x:Key="ProcRow">
+                                        <StackPanel Margin="0,0,0,7">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" Margin="0,0,8,0" />
+                                            </DockPanel>
+                                            <c:Bar Height="3" Margin="0,4,0,0" Value="{Binding Pct}" Fill="{DynamicResource B.Dim}" Track="{DynamicResource B.Track}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </Grid.Resources>
+                                <StackPanel>
+                                    <TextBlock Text="CPU" Style="{StaticResource Label}" HorizontalAlignment="Left" Foreground="{DynamicResource B.Cpu}" Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding TopCpu}" ItemTemplate="{StaticResource ProcRow}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{DynamicResource L.Lbl.MemCol}" Style="{StaticResource Label}" HorizontalAlignment="Left" Foreground="{DynamicResource B.Ram}" Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding TopRam}" ItemTemplate="{StaticResource ProcRow}" />
+                                </StackPanel>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.procs}" Kind="cols" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== SENSORS (motherboard) ===== -->
+                    <Border Tag="sensors" Style="{StaticResource Card}" Width="610" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <TextBlock Text="&#xE9CA;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Warn}" Width="16" />
+                                <TextBlock Text="{DynamicResource L.Blk.sensors}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <Grid>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None"
+                                           Visibility="{Binding Sys.NoSensors, Converter={StaticResource BoolVis}}"
+                                           Text="{DynamicResource L.Txt.NoSensors}" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Sys.Sensors}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Columns="3" VerticalAlignment="Top" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,18,7">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Dim}" Margin="0,0,6,0" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.sensors}" />
+                    </Grid>
+                    </Border>
+
+                    <!-- ===== SYSTEM ===== -->
+                    <Border Tag="system" Style="{StaticResource Card}" Width="300" Height="250">
+                        <Grid>
+                        <DockPanel>
+                            <DockPanel Style="{StaticResource BlockHeader}">
+                                <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Charge}" Width="16" />
+                                <TextBlock Text="{DynamicResource L.Blk.system}" Style="{StaticResource Label}" Margin="8,0,0,0" />
+                            </DockPanel>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Sys.Os}" Style="{StaticResource Strong}" ToolTip="{Binding Sys.Os}" />
+                                <DockPanel Style="{StaticResource Line}" Margin="0,10,0,0">
+                                    <TextBlock Text="{DynamicResource L.Lbl.Uptime}" Style="{StaticResource Dim}" />
+                                    <TextBlock Text="{Binding Sys.Uptime}" Style="{StaticResource LineValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Line}">
+                                    <TextBlock Text="{DynamicResource L.Lbl.Motherboard}" Style="{StaticResource Dim}" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding Sys.Board}" Style="{StaticResource LineValue}" ToolTip="{Binding Sys.Board}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Line}">
+                                    <TextBlock Text="{DynamicResource L.Lbl.Sensors}" Style="{StaticResource Dim}" />
+                                    <TextBlock Text="{Binding Sys.Access}" Style="{StaticResource LineValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Line}">
+                                    <TextBlock Text="{DynamicResource L.Lbl.CpuTemp}" Style="{StaticResource Dim}" />
+                                    <TextBlock Text="{Binding Cpu.Temp}" Style="{StaticResource LineValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Line}">
+                                    <TextBlock Text="{DynamicResource L.Lbl.GpuTemp}" Style="{StaticResource Dim}" />
+                                    <TextBlock Text="{Binding Gpu.Temp}" Style="{StaticResource LineValue}" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Sys.Version}" Style="{StaticResource Dim}" FontSize="11" Margin="0,14,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <c:Loader Ready="{Binding Ready.system}" />
+                    </Grid>
+                    </Border>
+                </Canvas>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= WIDGETS ================= -->
+        <ScrollViewer x:Name="SkinsPage" Grid.Row="1" Margin="0,0,6,6" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="28,8,28,24" Focusable="False">
+            <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+                <TextBlock Text="{DynamicResource L.W.Title}" Style="{StaticResource H1}" />
+                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,18" FontSize="13" Text="{DynamicResource L.W.Intro}" />
+
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <!-- desktop bar -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="BarToggleBtn" DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="BarToggle_Click" />
+                                <c:TintIcon Source="/Assets/cpu.png" Brush="{DynamicResource B.Cpu}" Width="20" Height="20" />
+                                <TextBlock Text="{DynamicResource L.W.Bar}" Style="{StaticResource H2}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,10,0,6" Text="{DynamicResource L.W.BarDesc}" />
+                            <CheckBox x:Name="BarTopChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.OnTop}" Click="WidgetOpt_Click" />
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="{DynamicResource L.Wd.Size}" Style="{StaticResource Body}" Width="80" VerticalAlignment="Center" />
+                                <TextBlock x:Name="BarScaleTxt" DockPanel.Dock="Right" Width="46" TextAlignment="Right" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                <Slider x:Name="BarScaleSl" Style="{StaticResource PSlider}" Minimum="80" Maximum="150" TickFrequency="10" ValueChanged="Look_Changed" />
+                            </DockPanel>
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock Text="{DynamicResource L.Wd.Opacity}" Style="{StaticResource Body}" Width="80" VerticalAlignment="Center" />
+                                <TextBlock x:Name="BarOpacityTxt" DockPanel.Dock="Right" Width="46" TextAlignment="Right" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                <Slider x:Name="BarOpacitySl" Style="{StaticResource PSlider}" Minimum="30" Maximum="100" TickFrequency="5" ValueChanged="Look_Changed" />
+                            </DockPanel>
+                            <TextBlock Text="{DynamicResource L.W.Cells}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,10,0,4" />
+                            <WrapPanel>
+                                <CheckBox x:Name="CellCpuChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Cpu}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                                <CheckBox x:Name="CellGpuChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Gpu}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                                <CheckBox x:Name="CellRamChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Ram}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                                <CheckBox x:Name="CellDevChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Devices}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                                <CheckBox x:Name="CellDiskChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Disk}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                                <CheckBox x:Name="CellNetChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Net}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                                <CheckBox x:Name="CellPingChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Cell.Ping}" Margin="0,4,24,4" Click="WidgetOpt_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <!-- music player -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="PlayerToggleBtn" DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="PlayerToggle_Click" />
+                                <TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" FontSize="18" Foreground="{DynamicResource B.Liked}" />
+                                <TextBlock Text="{DynamicResource L.W.Player}" Style="{StaticResource H2}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,10,0,6" Text="{DynamicResource L.W.PlayerDesc}" />
+                            <CheckBox x:Name="PlayerTopChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.OnTop}" Click="WidgetOpt_Click" />
+                            <CheckBox x:Name="CoverColorChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.CoverColor}" Click="WidgetOpt_Click" />
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="{DynamicResource L.Wd.Size}" Style="{StaticResource Body}" Width="80" VerticalAlignment="Center" />
+                                <TextBlock x:Name="PlayerScaleTxt" DockPanel.Dock="Right" Width="46" TextAlignment="Right" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                <Slider x:Name="PlayerScaleSl" Style="{StaticResource PSlider}" Minimum="80" Maximum="150" TickFrequency="10" ValueChanged="Look_Changed" />
+                            </DockPanel>
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock Text="{DynamicResource L.Wd.Opacity}" Style="{StaticResource Body}" Width="80" VerticalAlignment="Center" />
+                                <TextBlock x:Name="PlayerOpacityTxt" DockPanel.Dock="Right" Width="46" TextAlignment="Right" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                <Slider x:Name="PlayerOpacitySl" Style="{StaticResource PSlider}" Minimum="30" Maximum="100" TickFrequency="5" ValueChanged="Look_Changed" />
+                            </DockPanel>
+                            <Border Height="1" Background="{DynamicResource B.Border}" Margin="0,10" />
+                            <DockPanel>
+                                <Button x:Name="SpotifyBtn" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="SpotifyBtn_Click" />
+                                <TextBlock Text="&#xEB52;" Style="{StaticResource Glyph}" Foreground="{DynamicResource B.Ok}" Margin="0,0,8,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource L.Sp.Title}" Style="{StaticResource Strong}" />
+                                    <TextBlock x:Name="SpotifyStatus" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,8,0" />
+                                </StackPanel>
+                            </DockPanel>
+                            <StackPanel x:Name="SpotifySetup" Visibility="Collapsed" Margin="0,12,0,0">
+                                <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" TextTrimming="None" LineHeight="19" Text="{DynamicResource L.Sp.Steps}" />
+                                <Button Style="{StaticResource Secondary}" Content="{DynamicResource L.Btn.OpenDashboard}" HorizontalAlignment="Left" Margin="0,10,0,10" Click="SpotifyDashboard_Click" />
+                                <TextBlock Text="{DynamicResource L.Lbl.ClientId}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{DynamicResource L.Btn.Connect}" Margin="8,0,0,0" Click="SpotifyConnect_Click" />
+                                    <TextBox x:Name="ClientIdBox" FontFamily="Consolas" FontSize="13" Padding="8,6" Foreground="{DynamicResource B.Text}"
+                                             Background="{DynamicResource B.SurfaceAlt}" BorderBrush="{DynamicResource B.Border}" CaretBrush="{DynamicResource B.Text}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= SETTINGS ================= -->
+        <!-- ================= GAMES + OVERLAY ================= -->
+        <ScrollViewer x:Name="GamesPage" Grid.Row="1" Margin="0,0,6,6" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="28,8,28,24" Focusable="False">
+            <StackPanel MaxWidth="1120" HorizontalAlignment="Left">
+                <TextBlock Text="{DynamicResource L.G.Title}" Style="{StaticResource H1}" />
+                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,18" FontSize="13" Text="{DynamicResource L.G.Intro}" />
+
+                <!-- overlay editor (default profile or one game's), like MSI Afterburner's monitoring page -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button x:Name="OvBackBtn" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="{DynamicResource L.G.Back}" Click="OvBack_Click" Visibility="Collapsed" />
+                            <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" FontSize="18" Foreground="{DynamicResource B.Accent}" Margin="0,0,10,0" />
+                            <TextBlock x:Name="OvTitle" Style="{StaticResource H2}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <CheckBox x:Name="OvEnabledChk" Style="{StaticResource Switch}" Content="{DynamicResource L.G.Enable}" Margin="0,12,0,0" Click="OvEnabled_Click" />
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Text="{DynamicResource L.G.EnableDesc}" />
+                        <TextBlock x:Name="OvNote" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" />
+
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="11*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="9*" />
+                            </Grid.ColumnDefinitions>
+                            <!-- every value: switch, line, name and what it means -->
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource L.G.Shown}" Style="{StaticResource Label}" HorizontalAlignment="Left" />
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,8" Text="{DynamicResource L.G.ShownDesc}" />
+                                <Border BorderBrush="{DynamicResource B.Border}" BorderThickness="1" CornerRadius="12">
+                                    <ScrollViewer Height="620" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <StackPanel x:Name="OvItemsPanel" Margin="6" />
+                                    </ScrollViewer>
+                                </Border>
+                            </StackPanel>
+                            <!-- settings of the selected value + live preview -->
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource L.G.Preview}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                                <Border CornerRadius="10" ClipToBounds="True" Height="210">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#3F6FA8" Offset="0" />
+                                            <GradientStop Color="#7FA7C9" Offset="0.45" />
+                                            <GradientStop Color="#C9B27C" Offset="0.75" />
+                                            <GradientStop Color="#6E8F4E" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid x:Name="OvPreviewHost" Margin="10" />
+                                </Border>
+                                <TextBlock x:Name="OvNow" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,14" />
+                                <Border Background="{DynamicResource B.SurfaceAlt}" CornerRadius="12" Padding="16,14">
+                                    <StackPanel>
+                                        <TextBlock x:Name="OvPropTitle" Style="{StaticResource H2}" />
+                                        <TextBlock x:Name="OvPropDesc" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,6" LineHeight="18" />
+
+                                        <TextBlock Text="{DynamicResource L.G.PGroup}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,10,0,4" />
+                                        <TextBox x:Name="OvGroupBox" FontSize="13" Padding="8,5" Foreground="{DynamicResource B.Text}" Background="{DynamicResource B.Surface}"
+                                                 BorderBrush="{DynamicResource B.Border}" CaretBrush="{DynamicResource B.Text}" MaxLength="12" TextChanged="OvGroup_Changed" />
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" Text="{DynamicResource L.G.PGroupDesc}" />
+
+                                        <TextBlock Text="{DynamicResource L.G.PMode}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,12,0,4" />
+                                        <WrapPanel x:Name="OvModePanel" />
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" Text="{DynamicResource L.G.PModeDesc}" />
+
+                                        <TextBlock Text="{DynamicResource L.G.PColor}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,12,0,6" />
+                                        <WrapPanel x:Name="OvColorPanel" />
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" Text="{DynamicResource L.G.PColorDesc}" />
+
+                                        <TextBlock Text="{DynamicResource L.G.PAlarm}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,12,0,4" />
+                                        <DockPanel>
+                                            <TextBlock x:Name="OvAlarmUnit" DockPanel.Dock="Right" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="40" />
+                                            <TextBox x:Name="OvAlarmBox" FontSize="13" Padding="8,5" Foreground="{DynamicResource B.Text}" Background="{DynamicResource B.Surface}"
+                                                     BorderBrush="{DynamicResource B.Border}" CaretBrush="{DynamicResource B.Text}" MaxLength="8" TextChanged="OvAlarm_Changed" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="OvAlarmDesc" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" />
+
+                                        <TextBlock Text="{DynamicResource L.G.POrder}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,12,0,4" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource Secondary}" Content="{DynamicResource L.G.Up}" Click="OvUp_Click" Margin="0,0,8,0" />
+                                            <Button Style="{StaticResource Secondary}" Content="{DynamicResource L.G.Down}" Click="OvDown_Click" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0" Text="{DynamicResource L.G.POrderDesc}" />
+                                    </StackPanel>
+                                </Border>
+
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- look of the whole overlay -->
+                        <Border Height="1" Background="{DynamicResource B.Track}" Margin="0,18,0,12" />
+                        <TextBlock Text="{DynamicResource L.G.Style}" Style="{StaticResource Label}" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <DockPanel Margin="0,8,0,0">
+                                    <WrapPanel x:Name="OvCornerPanel" DockPanel.Dock="Right" />
+                                    <TextBlock Text="{DynamicResource L.G.Corner}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Text="{DynamicResource L.G.CornerDesc}" />
+                                <DockPanel Margin="0,12,0,0">
+                                    <WrapPanel x:Name="OvLayoutPanel" DockPanel.Dock="Right" />
+                                    <TextBlock Text="{DynamicResource L.G.Layout}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Text="{DynamicResource L.G.LayoutDesc}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <DockPanel Margin="0,10,0,0">
+                                    <TextBlock Text="{DynamicResource L.Wd.Size}" Style="{StaticResource Body}" Width="80" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="OvScaleTxt" DockPanel.Dock="Right" Width="46" TextAlignment="Right" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                    <Slider x:Name="OvScaleSl" Style="{StaticResource PSlider}" Minimum="70" Maximum="160" TickFrequency="10" ValueChanged="OvLook_Changed" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Text="{DynamicResource L.G.SizeDesc}" />
+                                <DockPanel Margin="0,12,0,0">
+                                    <TextBlock Text="{DynamicResource L.G.Bg}" Style="{StaticResource Body}" Width="80" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="OvOpacityTxt" DockPanel.Dock="Right" Width="46" TextAlignment="Right" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                    <Slider x:Name="OvOpacitySl" Style="{StaticResource PSlider}" Minimum="0" Maximum="100" TickFrequency="5" ValueChanged="OvLook_Changed" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Text="{DynamicResource L.G.BgDesc}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- games list -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button x:Name="ScanBtn" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="{DynamicResource L.G.Scan}" Click="Scan_Click" />
+                            <TextBlock Text="{DynamicResource L.G.List}" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,8" Text="{DynamicResource L.G.ListDesc}" />
+                        <StackPanel x:Name="GamesList" />
+                        <TextBlock x:Name="GamesEmpty" Style="{StaticResource Dim}" Text="{DynamicResource L.G.Empty}" Margin="0,8,0,4" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Margin="0,0,6,6" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="28,8,28,24" Focusable="False">
+            <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                <TextBlock Text="{DynamicResource L.S.Title}" Style="{StaticResource H1}" Margin="0,0,0,18" />
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource L.S.Language}" Style="{StaticResource H2}" Margin="0,0,0,12" />
+                        <WrapPanel x:Name="LangPanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource L.S.Theme}" Style="{StaticResource H2}" Margin="0,0,0,12" />
+                        <WrapPanel x:Name="ThemePanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource L.S.Behavior}" Style="{StaticResource H2}" Margin="0,0,0,6" />
+                        <CheckBox x:Name="AutoStartChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.AutoStart}" Click="AutoStart_Click" />
+                        <CheckBox x:Name="StartTrayChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.StartTray}" Click="Option_Click" />
+                        <CheckBox x:Name="CloseTrayChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.CloseTray}" Click="Option_Click" />
+                        <CheckBox x:Name="MinTrayChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.MinTray}" Click="Option_Click" />
+                        <CheckBox x:Name="NotifyFullChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.NotifyFull}" Click="Option_Click" />
+                        <CheckBox x:Name="GpuChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.Gpu}" Click="Option_Click" />
+                        <DockPanel Margin="0,10,0,0">
+                            <WrapPanel x:Name="RefreshPanel" DockPanel.Dock="Right" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource L.Opt.Refresh}" Style="{StaticResource Body}" FontSize="13" />
+                                <TextBlock Text="{DynamicResource L.Opt.RefreshDesc}" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- game mode sub-section -->
+                        <Border Height="1" Background="{DynamicResource B.Track}" Margin="0,16,0,14" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7FC;" Style="{StaticResource Glyph}" FontSize="16" Foreground="{DynamicResource B.Accent}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource L.Opt.GameTitle}" Style="{StaticResource Strong}" FontSize="14" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource L.Opt.GameDesc}" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,2" />
+                        <CheckBox x:Name="GameChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.Game}" Click="Option_Click" />
+                        <CheckBox x:Name="HideFsChk" Style="{StaticResource Switch}" Content="{DynamicResource L.Opt.HideFs}" Click="Option_Click" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource L.S.Hotkeys}" Style="{StaticResource H2}" Margin="0,0,0,6" />
+                        <TextBlock Text="{DynamicResource L.Hk.Desc}" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,8" />
+                        <DockPanel Margin="0,4">
+                            <Button x:Name="HkWidgetsBtn" DockPanel.Dock="Right" Style="{StaticResource Secondary}" MinWidth="200" Tag="1" Click="Hotkey_Click" />
+                            <TextBlock Text="{DynamicResource L.Hk.Widgets}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <Button x:Name="HkAppBtn" DockPanel.Dock="Right" Style="{StaticResource Secondary}" MinWidth="200" Tag="2" Click="Hotkey_Click" />
+                            <TextBlock Text="{DynamicResource L.Hk.App}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <Button x:Name="HkOverlayBtn" DockPanel.Dock="Right" Style="{StaticResource Secondary}" MinWidth="200" Tag="3" Click="Hotkey_Click" />
+                            <TextBlock Text="{DynamicResource L.Hk.Overlay}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock x:Name="HkStatus" Style="{StaticResource Dim}" Foreground="{DynamicResource B.Warn}" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource L.S.Sensors}" Style="{StaticResource H2}" Margin="0,0,0,8" />
+                        <TextBlock x:Name="DiagText" Style="{StaticResource Body}" TextWrapping="Wrap" TextTrimming="None" LineHeight="20" />
+                        <TextBlock x:Name="SelfText" Style="{StaticResource Body}" TextWrapping="Wrap" TextTrimming="None" LineHeight="20" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button x:Name="ElevateBtn" Style="{StaticResource Primary}" Content="{DynamicResource L.Btn.Elevate}" Margin="0,0,8,8" Click="Elevate_Click" />
+                            <Button Style="{StaticResource Secondary}" Content="{DynamicResource L.Btn.Dump}" Margin="0,0,8,8" Click="Dump_Click" />
+                            <Button Style="{StaticResource Secondary}" Content="{DynamicResource L.Btn.DataFolder}" Margin="0,0,8,8" Click="DataFolder_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="UninstallCard" Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource L.S.Uninstall}" Style="{StaticResource H2}" Margin="0,0,0,8" />
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" Text="{DynamicResource L.S.UninstallDesc}" />
+                        <Button Style="{StaticResource Secondary}" Content="{DynamicResource L.Btn.Uninstall}" HorizontalAlignment="Left"
+                                Foreground="{DynamicResource B.Low}" Margin="0,12,0,0" Click="Uninstall_Click" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{Binding Sys.Version}" Style="{StaticResource Dim}" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

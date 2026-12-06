@@ -1,0 +1,158 @@
+<Window x:Class="GearScope.CompactWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:GearScope.Controls"
+        Title="GearScope bar" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="False"
+        FontFamily="{StaticResource Ui}" Foreground="{DynamicResource B.Text}" UseLayoutRounding="True">
+
+    <Window.Resources>
+        <Style x:Key="CellValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource B.Text}" />
+        </Style>
+        <Style x:Key="CellLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+        </Style>
+        <Style x:Key="Cell" TargetType="Grid">
+            <Setter Property="Width" Value="104" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Frame" Background="{DynamicResource B.Bg}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1"
+            CornerRadius="18" Padding="12,6,2,6" MouseLeftButtonDown="Frame_MouseLeftButtonDown">
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="{DynamicResource L.Tray.Open}" Click="Open_Click" />
+                <MenuItem x:Name="TopItem" Header="{DynamicResource L.Opt.OnTop}" IsCheckable="True" Click="Top_Click" />
+                <Separator />
+                <MenuItem x:Name="GridItem" Header="{DynamicResource L.Wd.Grid}" IsCheckable="True" Click="Grid_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.CenterH}" Click="CenterH_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.CenterV}" Click="CenterV_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.Center}" Click="Center_Click" />
+                <Separator />
+                <MenuItem Header="{DynamicResource L.Wd.CloseBar}" Click="CloseBar_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.Exit}" Click="Exit_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
+        <StackPanel Orientation="Horizontal">
+            <!-- CPU -->
+            <Grid x:Name="CellCpu" Style="{StaticResource Cell}"><Grid.ToolTip><c:GraphTip Title="CPU" Body="{Binding Cpu.Tip}" Values="{Binding Cpu.History}" Stroke="{DynamicResource B.Cpu}" /></Grid.ToolTip>
+                <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                    <c:Ring Value="{Binding Cpu.Load}" Thickness="4" Stroke="{DynamicResource B.Cpu}" Track="{DynamicResource B.Track}" />
+                    <c:TintIcon Source="/Assets/cpu.png" Brush="{DynamicResource B.Cpu}" Width="22" Height="22" />
+                </Grid>
+                <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Cpu.LoadText}" Style="{StaticResource CellValue}" />
+                    <TextBlock Text="CPU" Style="{StaticResource CellLabel}" />
+                </StackPanel>
+            </Grid>
+            <!-- GPU -->
+            <Grid x:Name="CellGpu" Style="{StaticResource Cell}"><Grid.ToolTip><c:GraphTip Title="GPU" Body="{Binding Gpu.Tip}" Values="{Binding Gpu.History}" Stroke="{DynamicResource B.Gpu}" /></Grid.ToolTip>
+                <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                    <c:Ring Value="{Binding Gpu.Load}" Thickness="4" Stroke="{DynamicResource B.Gpu}" Track="{DynamicResource B.Track}" />
+                    <c:TintIcon Source="/Assets/gpu.png" Brush="{DynamicResource B.Gpu}" Width="22" Height="22" />
+                </Grid>
+                <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Gpu.LoadText}" Style="{StaticResource CellValue}" />
+                    <TextBlock Text="GPU" Style="{StaticResource CellLabel}" />
+                </StackPanel>
+            </Grid>
+            <!-- RAM -->
+            <Grid x:Name="CellRam" Style="{StaticResource Cell}"><Grid.ToolTip><c:GraphTip Title="{DynamicResource L.T.Memory}" Body="{Binding Ram.Tip}" Values="{Binding Ram.History}" Stroke="{DynamicResource B.Ram}" /></Grid.ToolTip>
+                <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                    <c:Ring Value="{Binding Ram.Pct}" Thickness="4" Stroke="{DynamicResource B.Ram}" Track="{DynamicResource B.Track}" />
+                    <c:TintIcon Source="/Assets/ram.png" Brush="{DynamicResource B.Ram}" Width="22" Height="22" />
+                </Grid>
+                <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Ram.PctText}" Style="{StaticResource CellValue}" />
+                    <TextBlock Text="RAM" Style="{StaticResource CellLabel}" />
+                </StackPanel>
+            </Grid>
+            <!-- wireless devices -->
+            <ItemsControl x:Name="CellDevices" ItemsSource="{Binding Devices}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Style="{StaticResource Cell}"><Grid.ToolTip><c:GraphTip Title="{Binding Name}" Body="{Binding TipBody}" Samples="{Binding BatHistory}" Stroke="{Binding Brush}" Caption="{DynamicResource L.Tip.Last24}" /></Grid.ToolTip>
+                            <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                                <c:Ring Value="{Binding Pct}" Thickness="4" Stroke="{Binding Brush}" Track="{DynamicResource B.Track}" />
+                                <c:TintIcon Source="{Binding Icon}" Brush="{Binding Brush}" Width="22" Height="22" />
+                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="17" Foreground="{Binding Brush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <!-- charging bolt on top of the ring -->
+                            <Grid HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,-1,0,0"
+                                  Visibility="{Binding Charging, Converter={StaticResource BoolVis}}">
+                                <TextBlock Text="&#xE945;" FontFamily="{StaticResource Icons}" FontSize="13" Foreground="{DynamicResource B.Bg}" FontWeight="Bold" />
+                                <TextBlock Text="&#xE945;" FontFamily="{StaticResource Icons}" FontSize="11" Foreground="{DynamicResource B.Text}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                            <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PctText}" Style="{StaticResource CellValue}" />
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource CellLabel}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- main drive -->
+            <Grid x:Name="CellDisk" Style="{StaticResource Cell}" DataContext="{Binding MainDrive}"><Grid.ToolTip><TextBlock><Run Text="{Binding TipTitle, Mode=OneWay}" FontWeight="Bold" /><LineBreak /><Run Text="{Binding Tip, Mode=OneWay}" /></TextBlock></Grid.ToolTip>
+                <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                    <c:Ring Value="{Binding Pct}" Thickness="4" Stroke="{Binding Brush}" Track="{DynamicResource B.Track}" />
+                    <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource Icons}" FontSize="17" Foreground="{Binding Brush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Short}" Style="{StaticResource CellValue}" />
+                    <TextBlock Style="{StaticResource CellLabel}">
+                        <Run Text="{Binding Letter, Mode=OneWay}" /><Run Text=" " /><Run Text="{DynamicResource L.Lbl.Free}" />
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+            <!-- network -->
+            <Grid x:Name="CellNet" Style="{StaticResource Cell}"><Grid.ToolTip><c:GraphTip Title="{DynamicResource L.T.Network}" Body="{Binding Net.Tip}" Values="{Binding Net.HistDown}" Values2="{Binding Net.HistUp}" Max="0" Stroke="{DynamicResource B.Net}" Stroke2="{DynamicResource B.Charge}" /></Grid.ToolTip>
+                <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                    <c:Ring Value="{Binding Net.DownPct}" Thickness="4" Stroke="{DynamicResource B.Net}" Track="{DynamicResource B.Track}" />
+                    <TextBlock Text="&#xE839;" FontFamily="{StaticResource Icons}" FontSize="17" Foreground="{DynamicResource B.Net}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Net.DownShort}" Style="{StaticResource CellValue}" />
+                    <TextBlock Text="&#x2193; MBPS" Style="{StaticResource CellLabel}" />
+                </StackPanel>
+            </Grid>
+            <!-- ping (latency) -->
+            <Grid x:Name="CellPing" Style="{StaticResource Cell}"><Grid.ToolTip><c:GraphTip Title="Ping" Body="{Binding Net.PingTip}" Values="{Binding Net.HistPing}" Max="0" Stroke="{Binding Net.PingBrush}" /></Grid.ToolTip>
+                <Grid Width="46" Height="46" HorizontalAlignment="Left">
+                    <c:Ring Value="{Binding Net.PingPct}" Thickness="4" Stroke="{Binding Net.PingBrush}" Track="{DynamicResource B.Track}" />
+                    <TextBlock Text="&#xEC05;" FontFamily="{StaticResource Icons}" FontSize="17" Foreground="{Binding Net.PingBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel Margin="54,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Net.PingShort}" Style="{StaticResource CellValue}" />
+                    <TextBlock Text="PING MS" Style="{StaticResource CellLabel}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

@@ -1,0 +1,190 @@
+<Window x:Class="GearScope.PlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:GearScope.Controls"
+        Title="GearScope player" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="False"
+        FontFamily="{StaticResource Ui}" Foreground="{DynamicResource B.Text}" UseLayoutRounding="True">
+
+    <Window.Resources>
+        <!-- round icon button: dim, white + light circle on hover -->
+        <Style x:Key="PBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="H" Fill="Transparent" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="H" Property="Fill" Value="{DynamicResource B.Hover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource B.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Toggle" TargetType="Button" BasedOn="{StaticResource PBtn}">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Frame" Width="360" Height="150" Background="{DynamicResource B.Bg}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1"
+            CornerRadius="18" MouseLeftButtonDown="Frame_MouseLeftButtonDown">
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="{DynamicResource L.Tray.Open}" Click="Open_Click" />
+                <MenuItem x:Name="TopItem" Header="{DynamicResource L.Opt.OnTop}" IsCheckable="True" Click="Top_Click" />
+                <MenuItem x:Name="CoverItem" Header="{DynamicResource L.Opt.CoverColor}" IsCheckable="True" Click="Cover_Click" />
+                <Separator />
+                <MenuItem x:Name="GridItem" Header="{DynamicResource L.Wd.Grid}" IsCheckable="True" Click="Grid_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.CenterH}" Click="CenterH_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.CenterV}" Click="CenterV_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.Center}" Click="Center_Click" />
+                <Separator />
+                <MenuItem Header="{DynamicResource L.Wd.ClosePlayer}" Click="ClosePlayer_Click" />
+                <MenuItem Header="{DynamicResource L.Wd.Exit}" Click="Exit_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
+        <Canvas DataContext="{Binding Media}">
+            <!-- cover (click = open the source) -->
+            <Grid Canvas.Left="15" Canvas.Top="15" Width="56" Height="56" Cursor="Hand" Background="Transparent"
+                  MouseLeftButtonUp="OpenSource_Click" ToolTip="{Binding OpenTip}" x:Name="CoverBox">
+                <Border CornerRadius="12" Background="{DynamicResource B.Track}">
+                    <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource Icons}" FontSize="22" Foreground="{DynamicResource B.Dim}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Border CornerRadius="12">
+                    <Border.Background>
+                        <ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="12" Background="#8C000000">
+                    <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource Icons}" FontSize="18" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Hidden" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMouseOver, ElementName=CoverBox}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+            </Grid>
+
+            <!-- text -->
+            <TextBlock Canvas.Left="86" Canvas.Top="15" Width="258" Text="{Binding Title}" FontSize="14.5" FontWeight="Bold"
+                       TextTrimming="CharacterEllipsis" Cursor="Hand" MouseLeftButtonUp="OpenSource_Click" Background="Transparent">
+                <TextBlock.ToolTip>
+                    <TextBlock>
+                        <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><LineBreak />
+                        <Run Text="{Binding Artist, Mode=OneWay}" /><LineBreak />
+                        <Run Text="{Binding OpenTip, Mode=OneWay}" />
+                    </TextBlock>
+                </TextBlock.ToolTip>
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource B.Text}" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{Binding Accent}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Canvas.Left="86" Canvas.Top="37" Width="258" Text="{Binding Artist}" FontSize="12"
+                       Foreground="{DynamicResource B.Dim}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Canvas.Left="86" Canvas.Top="57" Width="258" Text="{Binding Source}" FontSize="9.5" FontWeight="Bold"
+                       Foreground="{DynamicResource B.Dim}" TextTrimming="CharacterEllipsis" Typography.Capitals="AllSmallCaps" />
+
+            <!-- progress -->
+            <TextBlock Canvas.Left="16" Canvas.Top="82" Text="{Binding Pos}" FontSize="9.5" Foreground="{DynamicResource B.Dim}" />
+            <TextBlock Canvas.Right="16" Canvas.Top="82" Text="{Binding Len}" FontSize="9.5" Foreground="{DynamicResource B.Dim}" />
+            <c:SeekBar x:Name="Seek" Canvas.Left="46" Canvas.Top="80" Width="268" Height="18" Value="{Binding Pct}"
+                       Fill="{Binding Accent}" Track="{DynamicResource B.Track}" Knob="{DynamicResource B.Text}" ToolTip="{DynamicResource L.Pl.Seek}" />
+
+            <!-- heart (Spotify only), bottom left -->
+            <Button Canvas.Left="15" Canvas.Top="105" Style="{StaticResource PBtn}" Click="Like_Click" MouseEnter="Heart_Enter"
+                    ToolTip="{Binding HeartTip}" Visibility="{Binding IsSpotify, Converter={StaticResource BoolVis}}">
+                <Grid>
+                    <TextBlock Text="&#xEB51;" FontFamily="{StaticResource Icons}" FontSize="15" />
+                    <TextBlock Text="&#xEB52;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{DynamicResource B.Liked}"
+                               Visibility="{Binding Liked, Converter={StaticResource BoolVis}}" />
+                </Grid>
+            </Button>
+
+            <!-- previous / play / next -->
+            <Button Canvas.Left="107" Canvas.Top="105" Style="{StaticResource PBtn}" Content="&#xE892;" Tag="prev" Click="Cmd_Click"
+                    ToolTip="{DynamicResource L.Tip.Prev}" />
+            <Button Canvas.Left="162" Canvas.Top="104" Width="36" Height="36" Tag="toggle" Click="Cmd_Click" Cursor="Hand" Focusable="False"
+                    ToolTip="{DynamicResource L.Tip.PlayPause}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="E" Fill="{DynamicResource B.Text}" />
+                            <TextBlock x:Name="G" Text="{Binding PlayGlyph}" FontFamily="{StaticResource Icons}" FontSize="14"
+                                       Foreground="{DynamicResource B.Bg}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="E" Property="Fill" Value="{Binding Accent}" />
+                                <Setter TargetName="G" Property="Foreground" Value="{Binding OnAccent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+            <Button Canvas.Left="219" Canvas.Top="105" Style="{StaticResource PBtn}" Content="&#xE893;" Tag="next" Click="Cmd_Click"
+                    ToolTip="{DynamicResource L.Tip.Next}" />
+
+            <!-- shuffle / repeat, bottom right -->
+            <Grid Canvas.Left="279" Canvas.Top="105" Visibility="{Binding ShowShuffle, Converter={StaticResource BoolVis}}">
+                <Button Content="&#xE8B1;" Tag="shuffle" Click="Cmd_Click" ToolTip="{Binding ShuffleTip}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Toggle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShuffleOn}" Value="True">
+                                    <Setter Property="Foreground" Value="{Binding Accent}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Ellipse Width="4" Height="4" Fill="{Binding Accent}" VerticalAlignment="Bottom" Margin="0,0,0,1" IsHitTestVisible="False"
+                         Visibility="{Binding ShuffleOn, Converter={StaticResource BoolVis}}" />
+            </Grid>
+            <Grid Canvas.Left="313" Canvas.Top="105" Visibility="{Binding ShowRepeat, Converter={StaticResource BoolVis}}">
+                <Button Tag="repeat" Click="Cmd_Click" ToolTip="{Binding RepeatTip}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Toggle}">
+                            <Setter Property="Content" Value="&#xE8EE;" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RepeatOn}" Value="True">
+                                    <Setter Property="Foreground" Value="{Binding Accent}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding RepeatOne}" Value="True">
+                                    <Setter Property="Content" Value="&#xE8ED;" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Ellipse Width="4" Height="4" Fill="{Binding Accent}" VerticalAlignment="Bottom" Margin="0,0,0,1" IsHitTestVisible="False"
+                         Visibility="{Binding RepeatOn, Converter={StaticResource BoolVis}}" />
+            </Grid>
+        </Canvas>
+    </Border>
+</Window>

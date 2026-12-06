@@ -1,0 +1,32 @@
+<Window x:Class="GearScope.BatteryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:GearScope.Controls"
+        Title="Battery history" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource Ui}" Foreground="{DynamicResource B.Text}" UseLayoutRounding="True">
+    <Border Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1"
+            CornerRadius="16" Padding="20,16,20,18" MouseLeftButtonDown="Frame_MouseLeftButtonDown">
+        <StackPanel Width="620">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource CloseButton}" Content="&#xE8BB;" FontSize="10" Click="Close_Click"
+                        ToolTip="{DynamicResource L.Tip.Close}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <RadioButton x:Name="DayRb" GroupName="span" Style="{StaticResource Nav}" Content="{DynamicResource L.Bat.Day}" IsChecked="True" Checked="Span_Checked" />
+                    <RadioButton x:Name="WeekRb" GroupName="span" Style="{StaticResource Nav}" Content="{DynamicResource L.Bat.Week}" Checked="Span_Checked" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="NameTxt" Style="{StaticResource H2}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{DynamicResource L.Bat.Title}" Style="{StaticResource Dim}" Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <c:TimeChart x:Name="Chart" Height="230" Margin="0,16,0,0" Axis="True" />
+            <WrapPanel Margin="0,12,0,0">
+                <TextBlock x:Name="NowTxt" Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,0,24,4" />
+                <TextBlock x:Name="RateTxt" Style="{StaticResource Dim}" Margin="0,0,24,4" />
+                <TextBlock x:Name="ChargeTxt" Style="{StaticResource Dim}" Margin="0,0,24,4" />
+                <TextBlock x:Name="MinTxt" Style="{StaticResource Dim}" Margin="0,0,24,4" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</Window>
