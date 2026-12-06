@@ -121,6 +121,15 @@ namespace GearScope
                         sb.Append($"theme {theme}/{accent}={b}/{a} ");
                     }
                     sb.AppendLine("(expected grey/cyan mono/white ocean/white grey/cyan)");
+                    // a headset that never says it charges: levels read every minute, as the Arctis Nova 5 gave them
+                    var guess = new Monitoring.ChargeGuess();
+                    var t0 = new DateTime(2026, 12, 6, 11, 0, 0, DateTimeKind.Utc);
+                    var seen = new System.Collections.Generic.List<string>();
+                    int minute = 0;
+                    foreach (int level in new[] { 64, 63, 63, 64, 65, 66, 68, 68, 68, 67 })
+                        seen.Add(level + (guess.Update(level, false, t0.AddMinutes(minute++)) ? "c" : ""));
+                    seen.Add("stall:" + (guess.Update(70, false, t0.AddMinutes(20)) && !guess.Update(70, false, t0.AddMinutes(40)) ? "ok" : "no"));
+                    sb.AppendLine("charge guess " + string.Join(" ", seen) + " (expected 64 63 63 64 65c 66c 68c 68c 68c 67 stall:ok)");
                     sb.AppendLine("update sha=" + Updater.ShaOf("0123ABCD *GearScope-Setup-9.9.9.exe\r\n") + " (expected 0123abcd)");
                     sb.AppendLine("update enabled here=" + Updater.Enabled() + " (expected False outside Program Files)");
                 }

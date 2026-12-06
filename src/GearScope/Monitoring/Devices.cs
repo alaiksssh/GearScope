@@ -222,9 +222,42 @@ namespace GearScope.Monitoring
     // ------------------------------------------------------------------
     //  HeadsetControl (SteelSeries, Corsair, HyperX, Logitech headsets...)
     // ------------------------------------------------------------------
+    /// <summary>
+    /// Guesses charging from the battery level, for headsets whose answer never says it: the
+    /// Arctis Nova 5 gives BATTERY_AVAILABLE on the cable too (headsetcontrol 4.3.0, seen on
+    /// 2026-12-06 while it went from 63 to 72 %). A level 2 points above its lowest since the last
+    /// drop means charging; any drop, or 15 minutes without a rise below 100 %, ends it.
+    /// </summary>
+    public sealed class ChargeGuess
+    {
+        static readonly TimeSpan Stall = TimeSpan.FromMinutes(15);
+        int _low = -1, _prev = -1;
+        DateTime _rise;
+        public bool Charging { get; private set; }
+
+        public bool Update(int level, bool saysCharging, DateTime now)
+        {
+            if (level < 0) return Charging = saysCharging;
+            if (saysCharging) { Charging = true; _rise = now; }
+            else if (Charging)
+            {
+                if (level > _prev) _rise = now;
+                else if (level < _prev || (level < 100 && now - _rise > Stall)) { Charging = false; _low = level; }
+            }
+            else
+            {
+                _low = _low < 0 ? level : Math.Min(_low, level);
+                if (level >= _low + 2) { Charging = true; _rise = now; }
+            }
+            _prev = level;
+            return Charging;
+        }
+    }
+
     public static class HeadsetControlReader
     {
         public static string Status = "";
+        static readonly Dictionary<string, ChargeGuess> Guesses = new Dictionary<string, ChargeGuess>();
 
         public static List<DeviceState> Read()
         {
@@ -269,8 +302,12 @@ namespace GearScope.Monitoring
                     {
                         string st = b.TryGetProperty("status", out var bs) ? bs.GetString() : "";
                         int level = b.TryGetProperty("level", out var lv) && lv.ValueKind == JsonValueKind.Number ? lv.GetInt32() : -1;
-                        if (st == "BATTERY_AVAILABLE") { s.Pct = Math.Min(100, level); }
-                        else if (st == "BATTERY_CHARGING") { s.Pct = Math.Min(100, level); s.Charging = true; }
+                        if (st == "BATTERY_AVAILABLE" || st == "BATTERY_CHARGING")
+                        {
+                            s.Pct = Math.Min(100, level);
+                            if (!Guesses.TryGetValue(s.Key, out var guess)) Guesses[s.Key] = guess = new ChargeGuess();
+                            s.Charging = guess.Update(s.Pct, st == "BATTERY_CHARGING", DateTime.UtcNow);
+                        }
                     }
                     list.Add(s);
                 }
