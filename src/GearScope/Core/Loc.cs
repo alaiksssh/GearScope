@@ -38,6 +38,14 @@ namespace GearScope
             ["Tip.Prev"] = "Back to start / previous", ["Tip.Next"] = "Next", ["Tip.PlayPause"] = "Play / pause",
             ["Lbl.CpuCol"] = "CPU", ["Lbl.MemCol"] = "MEMORY", ["Lbl.Free"] = "FREE",
             ["Txt.NoSensors"] = "No motherboard sensor available.",
+            // the phone page (Core\Remote.cs), seen through HubStation
+            ["Ph.Load"] = "Load", ["Ph.Temp"] = "Temperature", ["Ph.Vram"] = "Video memory", ["Ph.Ping"] = "Ping",
+            ["Ph.Uptime"] = "Running for {0}", ["Ph.Charging"] = "Charging", ["Ph.Offline"] = "Off", ["Ph.Nothing"] = "Nothing playing",
+            ["Ph.Playing"] = "Playing", ["Ph.Paused"] = "Paused", ["Ph.Reading"] = "Reading the sensors…",
+            ["Ph.Gaming"] = "A game is running on the PC: values every 5 seconds.",
+            ["Ph.Admin"] = "Limited mode: the CPU temperature needs administrator rights on the PC.",
+            ["Ph.Lost"] = "GearScope no longer answers. Is it still running on the PC?",
+            ["Ph.Drives"] = "Drives",
             ["Lbl.Uptime"] = "Uptime", ["Lbl.Motherboard"] = "Motherboard", ["Lbl.Sensors"] = "Sensors",
             ["Lbl.CpuTemp"] = "CPU temperature", ["Lbl.GpuTemp"] = "GPU temperature",
             // cell tooltips
@@ -250,6 +258,13 @@ namespace GearScope
             ["Tip.Prev"] = "Retour au début / précédent", ["Tip.Next"] = "Suivant", ["Tip.PlayPause"] = "Lecture / pause",
             ["Lbl.CpuCol"] = "CPU", ["Lbl.MemCol"] = "MÉMOIRE", ["Lbl.Free"] = "LIBRE",
             ["Txt.NoSensors"] = "Aucun capteur de carte mère disponible.",
+            ["Ph.Load"] = "Charge", ["Ph.Temp"] = "Température", ["Ph.Vram"] = "Mémoire vidéo", ["Ph.Ping"] = "Ping",
+            ["Ph.Uptime"] = "Allumé depuis {0}", ["Ph.Charging"] = "En charge", ["Ph.Offline"] = "Éteint", ["Ph.Nothing"] = "Rien en lecture",
+            ["Ph.Playing"] = "En lecture", ["Ph.Paused"] = "En pause", ["Ph.Reading"] = "Lecture des capteurs…",
+            ["Ph.Gaming"] = "Un jeu tourne sur le PC : valeurs toutes les 5 secondes.",
+            ["Ph.Admin"] = "Mode limité : la température du processeur demande les droits administrateur sur le PC.",
+            ["Ph.Lost"] = "GearScope ne répond plus. Est-il toujours lancé sur le PC ?",
+            ["Ph.Drives"] = "Disques",
             ["Lbl.Uptime"] = "Allumé depuis", ["Lbl.Motherboard"] = "Carte mère", ["Lbl.Sensors"] = "Capteurs",
             ["Lbl.CpuTemp"] = "Température CPU", ["Lbl.GpuTemp"] = "Température GPU",
             ["Tip.Usage"] = "Utilisation : {0}", ["Tip.Temp"] = "Température : {0}", ["Tip.Clock"] = "Fréquence : {0}", ["Tip.Power"] = "Puissance : {0}",
@@ -434,6 +449,9 @@ namespace GearScope
         }
 
         public static string F(string key, params object[] args) => string.Format(T(key), args);
+
+        /// <summary>Every key, for the texts the phone page asks for (Remote).</summary>
+        public static IEnumerable<string> Keys => En.Keys;
 
         public static void Apply(string code)
         {

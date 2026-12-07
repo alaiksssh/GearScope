@@ -846,7 +846,7 @@
         </ScrollViewer>
 
         <!-- ================= STATUS BAR =================
-             As in ClipShelf and MediaDeck, an update waits at the bottom right: offered, its download, then
+             As in ClipShelf and FileDeck, an update waits at the bottom right: offered, its download, then
              ready with "Install". Shown only while there is one (filled by ShowUpdate). -->
         <Border x:Name="StatusBar" Grid.Row="2" Height="30" Padding="16,0" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0"
                 Visibility="Collapsed">
@@ -872,7 +872,7 @@
         </Border>
 
         <!-- ================= DIALOG =================
-             One window over the pages, as the dialogs of ClipShelf and MediaDeck: the update (offered, its
+             One window over the pages, as the dialogs of ClipShelf and FileDeck: the update (offered, its
              download, ready) or what's new. The header stays usable. Filled by OpenUpdate / OpenNews. -->
         <Grid x:Name="DialogLayer" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="10" Background="#8C000000" Visibility="Collapsed">
             <Border x:Name="DialogCard" Style="{StaticResource Card}" Width="560" Margin="24" Padding="24,20,24,20"

@@ -5,7 +5,7 @@ using System.Linq;
 namespace GearScope
 {
     /// <summary>
-    /// "What's new", as in ClipShelf and MediaDeck: shown once on the dashboard after an update, and
+    /// "What's new", as in ClipShelf and FileDeck: shown once on the dashboard after an update, and
     /// from Settings at any time. Each version lists its news here, the newest first; the arrows of the
     /// window go through older versions. A version without news shows nothing after an update and is
     /// marked as seen. The texts sit here in both languages, next to their version and day, as in
@@ -35,23 +35,31 @@ namespace GearScope
         /// <summary>Newest first.</summary>
         public static readonly Entry[] All = new[]
         {
+            E("1.1.6", "2026-12-07",
+                I("",
+                    "Plus besoin de lancer GearScope pour le voir sur le téléphone : HubStation le démarre en arrière-plan, sans fenêtre ni widgets, et il se ferme tout seul 5 minutes après le départ du téléphone. Lancé sur le PC entre-temps, il redevient le GearScope habituel.",
+                    "No need to start GearScope to see it on the phone: HubStation starts it in the background, without a window or widgets, and it quits by itself 5 minutes after the phone left. Started on the PC meanwhile, it becomes the usual GearScope.")),
+            E("1.1.5", "2026-12-07",
+                I("",
+                    "Le PC sur ton téléphone, à travers HubStation : processeur, carte graphique, mémoire, réseau, disques, batteries des appareils sans fil et musique en cours, en direct. Ouvre GearScope depuis les outils de HubStation sur le téléphone.",
+                    "Your PC on your phone, through HubStation: processor, graphics, memory, network, drives, batteries of wireless devices and the music playing, live. Open GearScope from HubStation's tools on the phone.")),
             E("1.1.4", "2026-12-07",
                 I("",
-                    "Une nouvelle version s'annonce dans une fenêtre, comme dans ClipShelf et MediaDeck : ce qu'elle apporte, puis la barre de son téléchargement. Fermée, elle attend en bas à droite du tableau de bord.",
-                    "A new version shows in a window, as in ClipShelf and MediaDeck: what it brings, then the bar of its download. Closed, it waits at the bottom right of the dashboard."),
+                    "Une nouvelle version s'annonce dans une fenêtre, comme dans ClipShelf et FileDeck : ce qu'elle apporte, puis la barre de son téléchargement. Fermée, elle attend en bas à droite du tableau de bord.",
+                    "A new version shows in a window, as in ClipShelf and FileDeck: what it brings, then the bar of its download. Closed, it waits at the bottom right of the dashboard."),
                 I("",
                     "Ces nouveautés s'affichent une fois après chaque mise à jour. Les flèches parcourent les versions précédentes, et elles se rouvrent depuis les Réglages.",
                     "This news shows once after each update. The arrows go through older versions, and it opens again from Settings.")),
             E("1.1.3", "2026-12-06",
-                I("", "Nouveau logo, assorti à ClipShelf, MediaDeck et HubStation.", "New logo, matching ClipShelf, MediaDeck and HubStation."),
+                I("", "Nouveau logo, assorti à ClipShelf, FileDeck et HubStation.", "New logo, matching ClipShelf, FileDeck and HubStation."),
                 I("", "Le code de passage depuis PeriphMonitor et des anciens skins Rainmeter est retiré.",
                     "The code that moved PeriphMonitor and the old Rainmeter skins over to GearScope is removed.")),
             E("1.1.2", "2026-12-06",
                 I("", "Un casque qui ne dit pas qu'il charge (comme l'Arctis Nova 5) s'affiche en charge quand son niveau de batterie monte.",
                     "A headset that never reports charging (such as the Arctis Nova 5) shows as charging when its battery level rises.")),
             E("1.1.1", "2026-12-06",
-                I("", "Les thèmes deviennent un fond et une couleur principale, comme dans ClipShelf et MediaDeck : sept fonds (Auto, Gris, Noir OLED, Océan, Pastel, Mono, Clair) et neuf couleurs. Ton ancien thème est repris.",
-                    "Themes become a background and a main colour, as in ClipShelf and MediaDeck: seven backgrounds (Auto, Grey, OLED black, Ocean, Pastel, Mono, Light) and nine colours. Your former theme is kept."),
+                I("", "Les thèmes deviennent un fond et une couleur principale, comme dans ClipShelf et FileDeck : sept fonds (Auto, Gris, Noir OLED, Océan, Pastel, Mono, Clair) et neuf couleurs. Ton ancien thème est repris.",
+                    "Themes become a background and a main colour, as in ClipShelf and FileDeck: seven backgrounds (Auto, Grey, OLED black, Ocean, Pastel, Mono, Light) and nine colours. Your former theme is kept."),
                 I("", "La mise à jour proposée donne le jour de sortie de chaque version.", "An update offered shows the day each version came out.")),
             E("1.1.0", "2026-12-06",
                 I("", "PeriphMonitor s'appelle maintenant GearScope. Tes réglages, ton historique de batterie et tes jeux sont gardés.",

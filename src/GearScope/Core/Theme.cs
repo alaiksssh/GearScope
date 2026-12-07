@@ -8,7 +8,7 @@ namespace GearScope
 {
     /// <summary>
     /// Colour themes: a background and a main colour, chosen apart, the same lists as ClipShelf and
-    /// MediaDeck (src/shared/themes.mjs there). Colours are RRGGBB or RRGGBBAA. Exposed as resources
+    /// FileDeck (src/shared/themes.mjs there). Colours are RRGGBB or RRGGBBAA. Exposed as resources
     /// "C.Key" (Color) and "B.Key" (frozen SolidColorBrush), used with DynamicResource.
     /// </summary>
     public static class Theme
@@ -182,6 +182,9 @@ namespace GearScope
 
         /// <summary>A colour of a background (old theme names accepted, "auto" as Windows is), with
         /// the main colour picked now.</summary>
+        /// <summary>Every colour drawn now, as RRGGBB or RRGGBBAA: the phone page takes them (Remote).</summary>
+        public static Dictionary<string, string> CurrentPalette() => Palette(Current, Accent);
+
         public static Color Swatch(string theme, string key) => Parse(Palette(Shown(theme), Accent)[key]);
 
         /// <summary>The shade of a main colour on a background, for the previews of the settings.</summary>

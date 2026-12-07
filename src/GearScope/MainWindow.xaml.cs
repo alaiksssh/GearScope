@@ -465,7 +465,7 @@ namespace GearScope
         }
 
         // ================= update and what's new =================
-        // As in ClipShelf and MediaDeck: a newer version shows in a window over the pages (what it brings,
+        // As in ClipShelf and FileDeck: a newer version shows in a window over the pages (what it brings,
         // the bar of its download, then "Install and restart"); closed, it waits in the status bar at the
         // bottom right. The same window shows what's new once after an update.
         enum DialogKind { None, Update, WhatsNew }
@@ -752,7 +752,7 @@ namespace GearScope
             }
         }
 
-        /// <summary>A background, then a main colour, as in ClipShelf and MediaDeck. Each card is drawn in
+        /// <summary>A background, then a main colour, as in ClipShelf and FileDeck. Each card is drawn in
         /// its background with the colour chosen; built again after each choice.</summary>
         void InitThemes()
         {

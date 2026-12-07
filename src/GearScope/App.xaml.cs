@@ -13,6 +13,8 @@ namespace GearScope
     {
         public static Engine Engine { get; private set; }
         public static MainVM VM { get; private set; }
+        /// <summary>The phone page, through HubStation (Core\Remote.cs).</summary>
+        public static Remote Phone { get; private set; }
         public static App Instance => (App)Current;
 
         Mutex _mutex;
@@ -22,6 +24,10 @@ namespace GearScope
         CompactWindow _compact;
         int _tick;
         bool _exiting;
+        // Started by HubStation for a phone (--hub-serve), and not yet opened on the PC.
+        bool _hubServe;
+        static readonly TimeSpan HubIdle = TimeSpan.FromSeconds(
+            int.TryParse(Environment.GetEnvironmentVariable("GEARSCOPE_HUB_IDLE"), out var idleSeconds) && idleSeconds > 0 ? idleSeconds : 300);
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -137,32 +143,86 @@ namespace GearScope
                     sb.AppendLine("news current=" + Updater.Current + " listed=" + (News.Of(Updater.Current) != null) + " sorted=" + sorted + " (expected listed=True sorted=True)");
                 }
                 catch (Exception ex) { sb.AppendLine("update: " + ex.GetType().Name + " " + ex.Message); }
+                try
+                {
+                    // The phone page: refused without the key of the run, its files served with it, the link
+                    // written and taken back. In a folder of the test: never HubStation's own links.
+                    string links = Path.Combine(Path.GetTempPath(), "gearscope-selftest-links-" + Environment.ProcessId);
+                    Environment.SetEnvironmentVariable("HUBSTATION_LINKS", links);
+                    using (var remote = new Remote(null, null, Dispatcher))
+                    {
+                        remote.Start();
+                        string Ask(string path, string key)
+                        {
+                            using var client = new System.Net.Sockets.TcpClient("127.0.0.1", remote.Port);
+                            var stream = client.GetStream();
+                            const string End = "\r\n";
+                            var head = "GET " + path + " HTTP/1.1" + End + "Host: 127.0.0.1" + End + (key == null ? "" : "x-hub-key: " + key + End) + End;
+                            stream.Write(System.Text.Encoding.ASCII.GetBytes(head));
+                            using var reader = new StreamReader(stream);
+                            return reader.ReadToEnd().Split(' ')[1];
+                        }
+                        string link = Path.Combine(links, "gearscope.json");
+                        sb.AppendLine("phone page: no key=" + Ask("/", null) + " wrong key=" + Ask("/app.js", "x" + remote.Key.Substring(1))
+                            + " page=" + Ask("/", remote.Key) + " script=" + Ask("/app.js", remote.Key) + " other=" + Ask("/../settings.json", remote.Key)
+                            + " link=" + File.Exists(link) + " (expected 403 403 200 200 404 True)");
+                        remote.Dispose();
+                        sb.AppendLine("phone link removed at exit=" + !File.Exists(link) + " (expected True)");
+                    }
+                    try { Directory.Delete(links, true); } catch { }
+                }
+                catch (Exception ex) { sb.AppendLine("phone page: " + ex.GetType().Name + " " + ex.Message); }
                 File.WriteAllText(selftest + 1 < e.Args.Length ? e.Args[selftest + 1] : Path.Combine(Paths.DataDir, "selftest.txt"), sb.ToString());
                 Shutdown(0);
                 return;
             }
 
             int memtest = args.IndexOf("--memtest");
-            bool snapshot = args.Contains("--snapshot") || memtest >= 0;
+            // --phone-serve <seconds>: the phone page alone, with no window, for HubStation's checks.
+            // Like --snapshot it runs beside the user's GearScope, and never shows or touches it.
+            int phoneServe = args.IndexOf("--phone-serve");
+            bool snapshot = args.Contains("--snapshot") || memtest >= 0 || phoneServe >= 0;
+            // --hub-serve: started by HubStation because a phone opened GearScope's page while GearScope was
+            // closed. No window and no widgets, and it quits once no phone asked anything for HubIdle.
+            // The admin task takes no arguments: a marker file of a few seconds carries the wish across.
+            string hubMarker = Path.Combine(Paths.DataDir, "hub-serve.start");
+            _hubServe = args.Contains("--hub-serve");
 
             // --- not elevated: restart through the scheduled task (admin, no UAC prompt) ---
-            if (!snapshot && !Elevation.IsAdmin && !args.Contains("--no-elevate") && Elevation.TaskExists(Elevation.TaskName) && Elevation.RunTask())
+            if (!snapshot && !Elevation.IsAdmin && !args.Contains("--no-elevate") && Elevation.TaskExists(Elevation.TaskName))
             {
-                Shutdown(0);
-                return;
+                if (_hubServe) try { File.WriteAllText(hubMarker, DateTime.UtcNow.ToString("o")); } catch { }
+                if (Elevation.RunTask())
+                {
+                    Shutdown(0);
+                    return;
+                }
+            }
+            if (!_hubServe && args.Contains("--from-task"))
+            {
+                try
+                {
+                    if (File.Exists(hubMarker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(hubMarker) < TimeSpan.FromSeconds(30)) _hubServe = true;
+                    File.Delete(hubMarker);
+                }
+                catch { }
             }
 
             // --- single instance: a second launch shows the running one ---
+            // GEARSCOPE_CHECK: a check of --hub-serve runs beside the user's GearScope, under names of its
+            // own and with read-only settings: it never shows nor changes the user's.
+            bool check = Environment.GetEnvironmentVariable("GEARSCOPE_CHECK") == "1";
+            string instance = check ? @"Local\GearScope.Check" : @"Local\GearScope";
             bool created;
-            try { _mutex = new Mutex(true, snapshot ? @"Local\GearScope.Snapshot" : @"Local\GearScope.Instance", out created); }
+            try { _mutex = new Mutex(true, snapshot ? @"Local\GearScope.Snapshot" : instance + ".Instance", out created); }
             catch (UnauthorizedAccessException) { created = false; }
             if (!created)
             {
-                try { EventWaitHandle.OpenExisting(@"Local\GearScope.Show").Set(); } catch { }
+                try { EventWaitHandle.OpenExisting(instance + ".Show").Set(); } catch { }
                 Shutdown(0);
                 return;
             }
-            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, snapshot ? @"Local\GearScope.SnapshotShow" : @"Local\GearScope.Show");
+            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, snapshot ? @"Local\GearScope.SnapshotShow" : instance + ".Show");
             new Thread(() =>
             {
                 while (true)
@@ -182,7 +242,7 @@ namespace GearScope
             if (software) System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             Theme.Apply(Settings.Current.Theme, Settings.Current.Accent);
             Loc.Apply(Settings.Current.Language);
-            if (snapshot) Settings.ReadOnly = true;
+            if (snapshot || check) Settings.ReadOnly = true;
             News.Init();
             Log.Write("Start " + Updater.Current + ", admin=" + Elevation.IsAdmin + ", args=" + string.Join(" ", e.Args));
 
@@ -199,6 +259,19 @@ namespace GearScope
 
             if (memtest >= 0) { RunMemTest(e.Args, memtest, software, !args.Contains("none")); return; }
 
+            if (phoneServe >= 0)
+            {
+                int seconds = phoneServe + 1 < e.Args.Length && int.TryParse(e.Args[phoneServe + 1], out var given) ? given : 60;
+                Engine.Mode = Engine.ViewMode.Tray;
+                Engine.Start();
+                Phone = new Remote(VM, Engine, Dispatcher);
+                Phone.Start();
+                var stop = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 3600)) };
+                stop.Tick += (s, a) => { stop.Stop(); ExitApp(); };
+                stop.Start();
+                return;
+            }
+
             int snap = args.IndexOf("--snapshot");
             if (snap >= 0)
             {
@@ -213,13 +286,56 @@ namespace GearScope
                 return;
             }
 
+            if (_hubServe)
+            {
+                // For the phone alone: the engine reads in the tray's way until the page asks.
+                Log.Write("started by HubStation for a phone: no window");
+                Engine.Start();
+                UpdateMode();
+                Phone = new Remote(VM, Engine, Dispatcher) { Background = () => _hubServe };
+                Phone.Start();
+                var idle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Clamp(HubIdle.TotalSeconds / 4, 1, 30)) };
+                idle.Tick += (s, a) =>
+                {
+                    if (!_hubServe) { idle.Stop(); return; }
+                    if (Phone.IdleFor < HubIdle) return;
+                    Log.Write("no phone for " + (int)HubIdle.TotalSeconds + " s: the background GearScope quits");
+                    idle.Stop();
+                    ExitApp();
+                };
+                idle.Start();
+                return;
+            }
+
             bool hidden = args.Contains("--autostart") && Settings.Current.StartInTray;
             if (!hidden) ShowMain();
+            StartUsual();
+        }
+
+        /// <summary>Widgets, hotkeys, phone page and updates: what a start on the PC runs.</summary>
+        void StartUsual()
+        {
             if (Settings.Current.CompactOpen) ShowCompact();
             if (Settings.Current.PlayerOpen) ShowPlayer();
             Engine.Start();
             UpdateMode();
             ApplyHotkeys();
+            Phone ??= new Remote(VM, Engine, Dispatcher);
+            Phone.Start();
+            Updater.Changed += OnUpdateChanged;
+            if (Updater.Enabled()) Updater.Start(Dispatcher);
+        }
+
+        /// <summary>A GearScope started for a phone becomes the usual one: the user started it on the PC.</summary>
+        void LeaveHubServe()
+        {
+            if (!_hubServe) return;
+            _hubServe = false;
+            Log.Write("started on the PC: the background GearScope becomes the usual one");
+            if (Settings.Current.CompactOpen) ShowCompact();
+            if (Settings.Current.PlayerOpen) ShowPlayer();
+            ApplyHotkeys();
+            Phone?.Relink();
             Updater.Changed += OnUpdateChanged;
             if (Updater.Enabled()) Updater.Start(Dispatcher);
         }
@@ -694,6 +810,7 @@ namespace GearScope
         public void ShowMain()
         {
             if (_exiting) return;
+            LeaveHubServe();
             _main ??= new MainWindow(VM);
             if (!_main.IsVisible) _main.Show();
             if (_main.WindowState == WindowState.Minimized) _main.WindowState = Settings.Current.WinMax ? WindowState.Maximized : WindowState.Normal;
@@ -756,6 +873,7 @@ namespace GearScope
             if (Updater.State == Updater.Stage.Ready && !Updater.Installing) Updater.Install(false);
             try { GameOverlay.Shutdown(); } catch { }
             try { _tray.Visible = false; _tray.Dispose(); } catch { }
+            try { Phone?.Dispose(); } catch { }
             try { Engine?.Dispose(); } catch { }
             Shutdown(0);
         }

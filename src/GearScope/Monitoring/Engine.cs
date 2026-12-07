@@ -73,6 +73,9 @@ namespace GearScope.Monitoring
         public volatile bool OverlayActive;
         /// <summary>The overlay shows the ping: keep the pinger running.</summary>
         public volatile bool OverlayPing;
+        /// <summary>A phone shows the PC through HubStation (Core\Remote.cs): read as for the dashboard,
+        /// even with every window closed, except in game.</summary>
+        public volatile bool PhoneWatching;
 
         [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -139,14 +142,15 @@ namespace GearScope.Monitoring
                 _lapStart = ThreadCpuMs();
                 var mode = Mode;
                 var vis = Visible;
+                bool phone = PhoneWatching;
                 CheckGame();
                 bool gaming = FullScreen && Settings.Current.GameMode;
                 // in game the dashboard is behind the game: only what the tray / kept widgets need
                 bool full = mode == ViewMode.Full && !gaming;
                 bool player = PlayerVisible;
-                bool mediaShown = (player || (full && vis.Contains("media"))) && !gaming;
+                bool mediaShown = (player || phone || (full && vis.Contains("media"))) && !gaming;
                 int hwEvery = Math.Max(1, Settings.Current.Refresh) * 1000;
-                if ((mode == ViewMode.Tray || gaming) && !OverlayActive) hwEvery = Math.Max(5000, hwEvery);
+                if (((mode == ViewMode.Tray && !phone) || gaming) && !OverlayActive) hwEvery = Math.Max(5000, hwEvery);
                 try
                 {
                     // between two hardware reads: only the music position, every second
@@ -174,12 +178,12 @@ namespace GearScope.Monitoring
                     Devices.HeadsetInterval = mode == ViewMode.Tray || gaming ? 30 : 3;
                     var devs = Devices.Snapshot();
                     BatteryHistory.Instance.Record(devs.Select(x => x.dev));
-                    Ping.Active = (full && vis.Contains("net")) || (Settings.Current.BarPing && mode != ViewMode.Tray) || (OverlayActive && OverlayPing);
+                    Ping.Active = (full && vis.Contains("net")) || (phone && !gaming) || (Settings.Current.BarPing && mode != ViewMode.Tray) || (OverlayActive && OverlayPing);
                     var ping = Ping.Snapshot();
                     Lap("mem+net+devices");
 
                     List<DriveData> drives = null;
-                    if (mode != ViewMode.Tray && Due("drives", 10)) drives = DriveReader.Read();
+                    if ((mode != ViewMode.Tray || phone) && Due("drives", 10)) drives = DriveReader.Read();
                     List<DiskSensor> disks = null;
                     if (full && vis.Contains("disks") && Due("disks", 10)) disks = _hw.ReadDisks();
                     Lap("disks");
