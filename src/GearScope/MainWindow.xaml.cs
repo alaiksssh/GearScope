@@ -35,6 +35,7 @@ namespace GearScope
         public MainWindow(MainVM vm)
         {
             InitializeComponent();
+            VersionText.Text = "v" + Updater.Current;
             AddHandler(PreviewMouseWheelEvent, new MouseWheelEventHandler(Page_PreviewMouseWheel), true);
             _vm = vm;
             DataContext = vm;
@@ -110,6 +111,9 @@ namespace GearScope
         void RestoreWindow()
         {
             var s = Settings.Current;
+            // 1.1.7 put the pages in a column at the left: a window still at the old default size
+            // (never resized) grows by that column, so the dashboard keeps its four columns.
+            if (s.WinW == 1290 && s.WinH == 850) s.WinW = 1530;
             Width = Math.Max(MinWidth, s.WinW);
             Height = Math.Max(MinHeight, s.WinH);
             if (s.WinX.HasValue && s.WinY.HasValue && Widgets.OnScreen(s.WinX.Value, s.WinY.Value))
@@ -259,7 +263,7 @@ namespace GearScope
         int Columns()
         {
             // visible width inside the page padding (and the scrollbar)
-            double w = DashPage.ViewportWidth > 0 ? DashPage.ViewportWidth : (DashPage.ActualWidth > 0 ? DashPage.ActualWidth : Width - 16) - 40;
+            double w = DashPage.ViewportWidth > 0 ? DashPage.ViewportWidth : (DashPage.ActualWidth > 0 ? DashPage.ActualWidth : Width - 16 - 232) - 40;
             return Math.Max(2, (int)((w + Gap) / (UnitW + Gap)));
         }
 

@@ -35,6 +35,11 @@ namespace GearScope
         /// <summary>Newest first.</summary>
         public static readonly Entry[] All = new[]
         {
+            E("1.1.7", "2026-12-07",
+                I("", "La fenêtre prend l'allure de ClipShelf, FileDeck et HubStation : les pages dans une colonne à gauche, la version à côté du nom, et les boutons de Windows en haut à droite.",
+                    "The window takes the look of ClipShelf, FileDeck and HubStation: the pages in a column on the left, the version next to the name, and Windows' buttons at the top right."),
+                I("", "L'installation se fait d'un clic, comme pour les autres apps : une petite fenêtre avec sa barre de progression, puis le raccourci sur le bureau et GearScope s'ouvre tout seul.",
+                    "Installing takes one click, as for the other apps: a small window with its progress bar, then the desktop shortcut, and GearScope opens by itself.")),
             E("1.1.6", "2026-12-07",
                 I("",
                     "Plus besoin de lancer GearScope pour le voir sur le téléphone : HubStation le démarre en arrière-plan, sans fenêtre ni widgets, et il se ferme tout seul 5 minutes après le départ du téléphone. Lancé sur le PC entre-temps, il redevient le GearScope habituel.",

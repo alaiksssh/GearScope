@@ -8,6 +8,11 @@
 ;  the PC before, settings and history).
 ;  The app's own updates run it with /SILENT, and /RELAUNCH=0 when the
 ;  user quit the app (it then stays closed).
+;  Opened by hand, as the installers of ClipShelf, FileDeck and
+;  HubStation: no page, only a small window with a progress bar, then the
+;  desktop shortcut is made and GearScope starts (the user's choice of
+;  2026-12-07). (Starting itself again with /SILENT is not possible: the
+;  setup's own file is locked while it runs, even to a copy.)
 ; =====================================================================
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -30,6 +35,7 @@ DisableWelcomePage=yes
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
+DisableFinishedPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -46,7 +52,8 @@ LZMANumFastBytes=273
 WizardStyle=modern
 ShowLanguageDialog=no
 LanguageDetectionMethod=uilanguage
-CloseApplications=yes
+; no Restart Manager page: the wizard shows no page, and CurStepChanged stops GearScope itself
+CloseApplications=no
 RestartApplications=no
 
 [Languages]
@@ -58,18 +65,10 @@ en.Pawn=Installing the PawnIO sensor driver (CPU temperature, fans)...
 fr.Pawn=Installation du pilote de capteurs PawnIO (température CPU, ventilateurs)...
 en.Tasks=Setting up the automatic start...
 fr.Tasks=Configuration du démarrage automatique...
-en.Launch=Launch GearScope
-fr.Launch=Lancer GearScope
-en.Desktop=Create a shortcut on the desktop
-fr.Desktop=Créer un raccourci sur le bureau
-en.DeleteSetup=Delete this installer file when I click Finish
-fr.DeleteSetup=Supprimer ce fichier d'installation quand je clique sur Terminer
 en.UninstallName=Uninstall GearScope
 fr.UninstallName=Désinstaller GearScope
 en.Cleanup=Removing everything GearScope installed...
 fr.Cleanup=Suppression de tout ce que GearScope a installé...
-en.Where=GearScope runs in the background. You will find it in the notification area: the ^ arrow next to the clock, at the bottom right of the screen. Click its icon to open it.%n%nTo uninstall it: Settings > Uninstall in the app, the Start menu folder, or Windows Settings > Apps.
-fr.Where=GearScope tourne en arrière-plan. Tu le retrouves dans la zone de notification : la flèche ^ à côté de l'horloge, en bas à droite de l'écran. Clique sur son icône pour l'ouvrir.%n%nPour le désinstaller : Paramètres > Désinstaller dans l'app, le dossier du menu Démarrer, ou Paramètres Windows > Applications.
 
 [Files]
 Source: "{#Out}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -89,11 +88,10 @@ Name: "{app}\{cm:UninstallName}"; Filename: "{uninstallexe}"; IconFilename: "{ap
 [Run]
 Filename: "{app}\redist\PawnIO_setup.exe"; Parameters: "-install -silent"; StatusMsg: "{cm:Pawn}"; Flags: waituntilterminated; Check: NeedPawnIO
 Filename: "{app}\GearScope.exe"; Parameters: "--register-task --autostart"; StatusMsg: "{cm:Tasks}"; Flags: runhidden waituntilterminated
-; Finish page, all ticked by default (the shortcut is made by CreateDesktopIcon, the command does nothing).
-; A silent update leaves the desktop as it is.
-Filename: "{sys}\cmd.exe"; Parameters: "/c exit"; Description: "{cm:Desktop}"; Flags: postinstall runhidden skipifsilent; AfterInstall: CreateDesktopIcon
-Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""GearScope"""; Description: "{cm:Launch}"; Flags: postinstall runhidden nowait; Check: Relaunch
-Filename: "{cmd}"; Parameters: "/c for /l %i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & del /f /q ""{srcexe}"" >nul 2>&1 & if not exist ""{srcexe}"" exit)"; Description: "{cm:DeleteSetup}"; Flags: postinstall runhidden nowait; Check: not WizardSilent
+; The shortcut is made by CreateDesktopIcon (the command does nothing), only by a hand install:
+; an update leaves the desktop as it is.
+Filename: "{sys}\cmd.exe"; Parameters: "/c exit"; Flags: runhidden; Check: Fresh; AfterInstall: CreateDesktopIcon
+Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""GearScope"""; Flags: runhidden nowait; Check: Relaunch
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im GearScope.exe"; Flags: runhidden; RunOnceId: "KillApp"
@@ -116,6 +114,44 @@ begin
     ExpandConstant('{app}\GearScope.exe'), '', ExpandConstant('{app}'), '', 0, SW_SHOWNORMAL);
 end;
 
+{ A hand install (an update runs silent) }
+function Fresh: Boolean;
+begin
+  Result := not WizardSilent;
+end;
+
+{ Opened by hand: the wizard becomes a small window with the step and the progress bar, as the
+  one-click installers of the other apps. Everything else of the wizard is hidden. }
+procedure InitializeWizard;
+var
+  f: TWizardForm;
+begin
+  if WizardSilent then exit;
+  f := WizardForm;
+  f.StatusLabel.Parent := f;
+  f.ProgressGauge.Parent := f;
+  f.FilenameLabel.Visible := False;
+  f.OuterNotebook.Visible := False;
+  f.Bevel.Visible := False;
+  f.ClientWidth := ScaleX(440);
+  f.ClientHeight := ScaleY(96);
+  f.StatusLabel.SetBounds(ScaleX(20), ScaleY(18), ScaleX(400), ScaleY(18));
+  f.ProgressGauge.SetBounds(ScaleX(20), ScaleY(52), ScaleX(400), ScaleY(20));
+  f.Position := poScreenCenter;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if WizardSilent then exit;
+  WizardForm.BackButton.Visible := False;
+  WizardForm.CancelButton.Visible := False;
+  { Inno shows the first page even when every page is turned off: its button stays, out of
+    sight, and is clicked through at once (a posted BM_CLICK; a direct call is ignored there). }
+  WizardForm.NextButton.Left := -ScaleX(1000);
+  if CurPageID < wpPreparing then
+    PostMessage(WizardForm.NextButton.Handle, $00F5, 0, 0);
+end;
+
 { /RELAUNCH=0: an update installed after the user quit the app, which stays closed }
 function Relaunch: Boolean;
 begin
@@ -131,13 +167,3 @@ begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im GearScope.exe', '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
-procedure CurPageChanged(CurPageID: Integer);
-begin
-  { last page: where to find the app }
-  if CurPageID = wpFinished then
-  begin
-    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + ExpandConstant('{cm:Where}');
-    WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
-    WizardForm.RunList.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(14);
-  end;
-end;

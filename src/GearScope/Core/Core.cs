@@ -104,7 +104,7 @@ namespace GearScope
         public string SeenVersion { get; set; }
         public double? WinX { get; set; }
         public double? WinY { get; set; }
-        public double WinW { get; set; } = 1290;
+        public double WinW { get; set; } = 1530;
         public double WinH { get; set; } = 850;
         public bool WinMax { get; set; }
         /// <summary>null = the Windows display language (French or English).</summary>
