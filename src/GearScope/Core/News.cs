@@ -35,6 +35,9 @@ namespace GearScope
         /// <summary>Newest first.</summary>
         public static readonly Entry[] All = new[]
         {
+            E("1.1.8", "2026-12-13",
+                I("", "Les widgets reviennent au démarrage là où ils étaient, même après un arrêt de Windows ou un écran encore en veille : seul le fait de les fermer toi-même les laisse fermés.",
+                    "Widgets come back at start where they were, even after Windows shut down or with a screen still asleep: only closing them yourself keeps them closed.")),
             E("1.1.7", "2026-12-07",
                 I("", "La fenêtre prend l'allure de ClipShelf, FileDeck et HubStation : les pages dans une colonne à gauche, la version à côté du nom, et les boutons de Windows en haut à droite.",
                     "The window takes the look of ClipShelf, FileDeck and HubStation: the pages in a column on the left, the version next to the name, and Windows' buttons at the top right."),

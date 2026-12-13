@@ -23,7 +23,11 @@ namespace GearScope
         MainWindow _main;
         CompactWindow _compact;
         int _tick;
-        bool _exiting;
+        bool _exiting, _sessionEnding;
+        /// <summary>GearScope quits (tray, Windows shutting down or logging off). WPF then closes every
+        /// window: the widgets must not take that for the user closing them, or they would stay closed
+        /// at the next start.</summary>
+        public bool Ending => _exiting || _sessionEnding;
         // Started by HubStation for a phone (--hub-serve), and not yet opened on the PC.
         bool _hubServe;
         static readonly TimeSpan HubIdle = TimeSpan.FromSeconds(
@@ -172,6 +176,29 @@ namespace GearScope
                     try { Directory.Delete(links, true); } catch { }
                 }
                 catch (Exception ex) { sb.AppendLine("phone page: " + ex.GetType().Name + " " + ex.Message); }
+                try
+                {
+                    // Widgets at the next start. Never shown here: settings in memory only (read-only).
+                    var s = Settings.Current;
+                    // Its screen not there yet: the saved place is kept until the user moves the widget.
+                    s.CompactX = -50000; s.CompactY = 300;
+                    var bar = new CompactWindow(null);
+                    bool waits = Widgets.Waiting(bar);
+                    bar.Left = 10; bar.SavePosition();
+                    bool kept = s.CompactX == -50000;
+                    Widgets.Settle(bar); bar.SavePosition();
+                    sb.AppendLine($"widget off screen: waits={waits} kept={kept} moved={s.CompactX == 10} (expected True True True)");
+                    // Closed by the user: closed at the next start. Closed because GearScope or Windows ends: open.
+                    s.CompactOpen = true;
+                    bar.Close();
+                    bool byUser = s.CompactOpen;
+                    s.CompactOpen = true;
+                    _sessionEnding = true;
+                    new CompactWindow(null).Close();
+                    _sessionEnding = false;
+                    sb.AppendLine($"widget open at next start: closed by user={byUser} at session end={s.CompactOpen} (expected False True)");
+                }
+                catch (Exception ex) { sb.AppendLine("widgets: " + ex.GetType().Name + " " + ex.Message); }
                 File.WriteAllText(selftest + 1 < e.Args.Length ? e.Args[selftest + 1] : Path.Combine(Paths.DataDir, "selftest.txt"), sb.ToString());
                 Shutdown(0);
                 return;
@@ -876,6 +903,14 @@ namespace GearScope
             try { Phone?.Dispose(); } catch { }
             try { Engine?.Dispose(); } catch { }
             Shutdown(0);
+        }
+
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            _sessionEnding = true;
+            Log.Write("Windows session ends (" + e.ReasonSessionEnding + "): widgets kept open for the next start");
+            try { _main?.SaveWindow(); _compact?.SavePosition(); _player?.SavePosition(); Settings.Save(); } catch { }
+            base.OnSessionEnding(e);
         }
 
         protected override void OnExit(ExitEventArgs e)

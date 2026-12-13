@@ -13,28 +13,19 @@ namespace GearScope
             DataContext = vm;
             var s = Settings.Current;
             Topmost = s.PlayerTopmost;
-            if (s.PlayerX.HasValue && s.PlayerY.HasValue && Widgets.OnScreen(s.PlayerX.Value, s.PlayerY.Value))
+            Widgets.Place(this, s.PlayerX, s.PlayerY, () =>
             {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Left = s.PlayerX.Value;
-                Top = s.PlayerY.Value;
-            }
-            else
-            {
-                Loaded += (o, e) =>
-                {
-                    var wa = SystemParameters.WorkArea;
-                    Left = wa.Left + (wa.Width - ActualWidth) / 2;
-                    Top = wa.Top + wa.Height * 0.75 - ActualHeight - 12;
-                    SavePosition();
-                };
-            }
+                var wa = SystemParameters.WorkArea;
+                Left = wa.Left + (wa.Width - ActualWidth) / 2;
+                Top = wa.Top + wa.Height * 0.75 - ActualHeight - 12;
+                SavePosition();
+            });
             Seek.Seek += f => App.Engine.MediaCommand("seek", f);
             Seek.Wheel += d => App.Engine.MediaCommand(d > 0 ? "fwd" : "back");
             IsVisibleChanged += (o, e) => App.Instance.UpdateMode();
-            Closing += (o, e) => { e.Cancel = true; App.Instance.ClosePlayer(); };
+            Closing += (o, e) => { if (App.Instance.Ending) return; e.Cancel = true; App.Instance.ClosePlayer(); };
             Widgets.NoActivate(this);
-            Placement.Attach(this, Frame, SavePosition);
+            Placement.Attach(this, Frame, Moved);
             ApplyLook();
             SourceInitialized += (o, e) => ApplyLook();
         }
@@ -48,10 +39,13 @@ namespace GearScope
 
         public void SavePosition()
         {
+            if (Widgets.Waiting(this)) return;
             Settings.Current.PlayerX = Left;
             Settings.Current.PlayerY = Top;
             Settings.Save();
         }
+
+        void Moved() { Widgets.Settle(this); SavePosition(); }
 
         void Frame_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -59,9 +53,9 @@ namespace GearScope
         }
 
         void Grid_Click(object sender, RoutedEventArgs e) => Placement.ShowGrid(this, GridItem.IsChecked);
-        void CenterH_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); SavePosition(); }
-        void CenterV_Click(object sender, RoutedEventArgs e) { Placement.CenterV(this); SavePosition(); }
-        void Center_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); Placement.CenterV(this); SavePosition(); }
+        void CenterH_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); Moved(); }
+        void CenterV_Click(object sender, RoutedEventArgs e) { Placement.CenterV(this); Moved(); }
+        void Center_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); Placement.CenterV(this); Moved(); }
 
         void Cmd_Click(object sender, RoutedEventArgs e) => App.Engine.MediaCommand((string)((FrameworkElement)sender).Tag);
         void OpenSource_Click(object sender, MouseButtonEventArgs e) { App.Engine.MediaCommand("open"); e.Handled = true; }
@@ -100,6 +94,47 @@ namespace GearScope
         public static bool OnScreen(double x, double y) =>
             x > SystemParameters.VirtualScreenLeft - 50 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100
             && y > SystemParameters.VirtualScreenTop - 20 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 40;
+
+        /// <summary>Widgets shown away from their saved place, waiting for its screen.</summary>
+        static readonly System.Collections.Generic.HashSet<Window> _waiting = new();
+
+        /// <summary>True while the widget waits for its screen: its place then is not the user's and
+        /// must not overwrite the saved one.</summary>
+        public static bool Waiting(Window w) => _waiting.Contains(w);
+
+        /// <summary>The user placed the widget (drag, centring): that place is the one to keep.</summary>
+        public static void Settle(Window w) => _waiting.Remove(w);
+
+        /// <summary>Puts a widget where the user left it. A saved place on no screen at start (a monitor
+        /// still waking up after the logon) is kept: the widget shows at its default place without saving
+        /// it, and goes back as soon as that screen appears.</summary>
+        public static void Place(Window w, double? x, double? y, Action placeDefault)
+        {
+            if (x.HasValue && y.HasValue && OnScreen(x.Value, y.Value))
+            {
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = x.Value;
+                w.Top = y.Value;
+                return;
+            }
+            w.Loaded += (o, e) => placeDefault();
+            if (!x.HasValue || !y.HasValue) return;
+            _waiting.Add(w);
+            // (the selftest's widget, with read-only settings, stays out of the user's log)
+            if (!Settings.ReadOnly) Log.Write(w.GetType().Name + ": saved place " + x + "," + y + " is on no screen yet, kept until it appears");
+            EventHandler displays = null;
+            displays = (o, e) => w.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_waiting.Contains(w)) { Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= displays; return; }
+                if (!OnScreen(x.Value, y.Value)) return;
+                w.Left = x.Value;
+                w.Top = y.Value;
+                _waiting.Remove(w);
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= displays;
+                Log.Write(w.GetType().Name + ": back to its saved place");
+            }), System.Windows.Threading.DispatcherPriority.Background);
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += displays;
+        }
 
         /// <summary>Scales the widget (0.8 - 1.5) and fades it (0.3 - 1).</summary>
         public static void ApplyLook(Window w, FrameworkElement frame, double scale, double opacity)

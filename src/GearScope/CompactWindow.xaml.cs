@@ -13,27 +13,18 @@ namespace GearScope
             var s = Settings.Current;
             Topmost = s.CompactTopmost;
             ApplyCells();
-            if (s.CompactX.HasValue && s.CompactY.HasValue && Widgets.OnScreen(s.CompactX.Value, s.CompactY.Value))
+            Widgets.Place(this, s.CompactX, s.CompactY, () =>
             {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Left = s.CompactX.Value;
-                Top = s.CompactY.Value;
-            }
-            else
-            {
-                // first time: centered, at 3/4 of the screen height
-                Loaded += (o, e) =>
-                {
-                    var wa = SystemParameters.WorkArea;
-                    Left = wa.Left + (wa.Width - ActualWidth) / 2;
-                    Top = wa.Top + wa.Height * 0.75;
-                    SavePosition();
-                };
-            }
+                // first time (or its screen not there yet): centered, at 3/4 of the screen height
+                var wa = SystemParameters.WorkArea;
+                Left = wa.Left + (wa.Width - ActualWidth) / 2;
+                Top = wa.Top + wa.Height * 0.75;
+                SavePosition();
+            });
             IsVisibleChanged += (o, e) => App.Instance.UpdateMode();
-            Closing += (o, e) => { e.Cancel = true; App.Instance.CloseCompact(); };
+            Closing += (o, e) => { if (App.Instance.Ending) return; e.Cancel = true; App.Instance.CloseCompact(); };
             Widgets.NoActivate(this);
-            Placement.Attach(this, Frame, SavePosition);
+            Placement.Attach(this, Frame, Moved);
             ApplyLook();
             SourceInitialized += (o, e) => ApplyLook();
         }
@@ -60,6 +51,7 @@ namespace GearScope
 
         public void SavePosition()
         {
+            if (Widgets.Waiting(this)) return;
             Settings.Current.CompactX = Left;
             Settings.Current.CompactY = Top;
             Settings.Save();
@@ -71,9 +63,11 @@ namespace GearScope
         }
 
         void Grid_Click(object sender, RoutedEventArgs e) => Placement.ShowGrid(this, GridItem.IsChecked);
-        void CenterH_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); SavePosition(); }
-        void CenterV_Click(object sender, RoutedEventArgs e) { Placement.CenterV(this); SavePosition(); }
-        void Center_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); Placement.CenterV(this); SavePosition(); }
+        void Moved() { Widgets.Settle(this); SavePosition(); }
+
+        void CenterH_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); Moved(); }
+        void CenterV_Click(object sender, RoutedEventArgs e) { Placement.CenterV(this); Moved(); }
+        void Center_Click(object sender, RoutedEventArgs e) { Placement.CenterH(this); Placement.CenterV(this); Moved(); }
 
         void Open_Click(object sender, RoutedEventArgs e) => App.Instance.ShowMain();
 
